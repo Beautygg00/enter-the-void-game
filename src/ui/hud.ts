@@ -51,7 +51,7 @@ export class GameHUD {
 
   private buildDOM(): void {
     this.root.innerHTML = `
-      <img class="chain-frame" src="/assets/textures/chrome-chain-frame.png" alt="" />
+      <img class="chain-frame" src="assets/textures/chrome-chain-frame.png" alt="" />
       <div class="flash-word" id="flash-word"></div>
       <div class="crosshair" id="crosshair"></div>
 
@@ -151,8 +151,8 @@ export class GameHUD {
       <div class="overlay-screen" id="boot-screen">
         <div class="boot-panel">
           <div class="boot-left">
-            <img class="boot-logo" src="/assets/existing/pae-logo.png" alt="Patrizia Artengo Edizioni" />
-            <img class="boot-cover" src="/assets/existing/cover.jpeg" alt="Enter the Void Cover" />
+            <img class="boot-logo" src="assets/existing/pae-logo.png" alt="Patrizia Artengo Edizioni" />
+            <img class="boot-cover" src="assets/existing/cover.jpeg" alt="Enter the Void Cover" />
           </div>
           <div class="boot-right">
             <div>
@@ -188,7 +188,7 @@ export class GameHUD {
           <div id="end-headline" style="color:#39ff14;font-weight:bold;letter-spacing:0.12em;font-size:13px">
             TELECONSELVE // CARCER CITY NEWS — EDIZIONE STRAORDINARIA
           </div>
-          <img class="tg-frame" src="/assets/existing/frames/telegiornale.jpg" alt="TeleConselve" />
+          <img class="tg-frame" src="assets/existing/frames/telegiornale.jpg" alt="TeleConselve" />
           <div id="end-stats" class="stats-table"></div>
           <div class="rank-badge" id="end-rank"></div>
           <button class="btn-primary" id="replay-btn">RIGIOCA DALL’ATTO 01</button>
@@ -389,7 +389,7 @@ export class GameHUD {
       return;
     }
     if (line.portraitUrl) {
-      this.dialoguePortrait.src = line.portraitUrl;
+      this.dialoguePortrait.src = line.portraitUrl.replace(/^\//, '');
       this.dialoguePortrait.style.borderColor = line.color;
       this.dialoguePortrait.style.display = 'block';
     } else {

@@ -16,7 +16,7 @@ export class ModelRegistry {
 
   public async init(): Promise<void> {
     try {
-      const res = await fetch('/assets/models/manifest.json');
+      const res = await fetch('assets/models/manifest.json');
       if (res.ok) {
         this.manifest = (await res.json()) as ModelManifest;
       }
@@ -33,7 +33,7 @@ export class ModelRegistry {
     if (existing) return existing.clone();
 
     try {
-      const gltf = await this.loader.loadAsync(`/assets/models/${entry.file}`);
+      const gltf = await this.loader.loadAsync(`assets/models/${entry.file}`);
       const root = gltf.scene;
       const scale = entry.scale ?? 1;
       root.scale.setScalar(scale);

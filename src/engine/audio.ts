@@ -49,7 +49,7 @@ export class AudioEngine {
     }
 
     try {
-      const res = await fetch('/assets/audio/instrumentals/manifest.json');
+      const res = await fetch('assets/audio/instrumentals/manifest.json');
       if (res.ok) {
         this.manifest = (await res.json()) as InstrumentalManifest;
       }
@@ -58,7 +58,7 @@ export class AudioEngine {
     }
 
     try {
-      const vRes = await fetch('/assets/audio/voices/manifest.json');
+      const vRes = await fetch('assets/audio/voices/manifest.json');
       if (vRes.ok) {
         this.voiceManifest = (await vRes.json()) as InstrumentalManifest;
       }
@@ -87,7 +87,7 @@ export class AudioEngine {
     try {
       let decoded = this.voiceCache.get(voiceId);
       if (!decoded) {
-        const res = await fetch(url);
+        const res = await fetch(url.replace(/^\//, ''));
         if (!res.ok) return;
         const arr = await res.arrayBuffer();
         decoded = await this.ctx.decodeAudioData(arr);
@@ -124,7 +124,7 @@ export class AudioEngine {
     if (!url) return null;
 
     try {
-      const res = await fetch(url);
+      const res = await fetch(url.replace(/^\//, ''));
       if (!res.ok) return null;
       const arr = await res.arrayBuffer();
       const decoded = await this.ctx.decodeAudioData(arr);

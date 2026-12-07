@@ -102,7 +102,7 @@ export function buildLevel3Capannone(
   scene.background = new THREE.Color(0x465864);
   scene.fog = new THREE.FogExp2(0x465864, 0.017);
 
-  const skyTex = loadPS1Texture('/assets/textures/sky-padana-ps1.jpg', 2, 1);
+  const skyTex = loadPS1Texture('assets/textures/sky-padana-ps1.jpg', 2, 1);
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(95, 16, 10),
     createPS1Material({ map: skyTex, side: THREE.BackSide, unlit: true, fog: false, snap: false })
@@ -169,7 +169,7 @@ export function buildLevel3Capannone(
   scene.add(concreteFloor);
 
   // Warehouse Asbestos Corrugated Walls + Roof
-  const warehouseTex = loadPS1Texture('/assets/textures/wall-warehouse-ps1.jpg', 5, 1);
+  const warehouseTex = loadPS1Texture('assets/textures/wall-warehouse-ps1.jpg', 5, 1);
   const wallMat = createPS1Material({ map: warehouseTex, color: 0xd8ded8 });
   const whWalls: { x: number; z: number; w: number; d: number }[] = [
     { x: 0, z: -36, w: 52, d: 1.5 }, // North back wall
@@ -222,8 +222,8 @@ export function buildLevel3Capannone(
   }
 
   // Stacked glowing CRT screens inside warehouse (TeleConselve / Schermo video frames)
-  const screenTex1 = loadPS1Texture('/assets/existing/frames/schermo.jpg', 1, 1);
-  const screenTex2 = loadPS1Texture('/assets/existing/frames/telegiornale.jpg', 1, 1);
+  const screenTex1 = loadPS1Texture('assets/existing/frames/schermo.jpg', 1, 1);
+  const screenTex2 = loadPS1Texture('assets/existing/frames/telegiornale.jpg', 1, 1);
   const tv1 = new THREE.Mesh(
     new THREE.BoxGeometry(3.2, 2.2, 1.4),
     createPS1Material({ map: screenTex1, unlit: true })
@@ -447,7 +447,7 @@ export function buildLevel3Capannone(
   };
 
   // Master Tape Pickup (spawned at Boss death spot!)
-  const coverTex = loadPS1Texture('/assets/existing/cover.jpeg', 1, 1);
+  const coverTex = loadPS1Texture('assets/existing/cover.jpeg', 1, 1);
   const tapeGroup = new THREE.Group();
   const tapeBox = new THREE.Mesh(
     new THREE.BoxGeometry(1.1, 1.1, 0.25),

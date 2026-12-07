@@ -241,7 +241,7 @@ export function buildLevel1Conselve(
   scene.background = new THREE.Color(0x526775);
   scene.fog = new THREE.FogExp2(0x526775, 0.015);
 
-  const skyTex = loadPS1Texture('/assets/textures/sky-padana-ps1.jpg', 2, 1);
+  const skyTex = loadPS1Texture('assets/textures/sky-padana-ps1.jpg', 2, 1);
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(95, 16, 10),
     createPS1Material({ map: skyTex, side: THREE.BackSide, unlit: true, fog: false, snap: false })
@@ -267,7 +267,7 @@ export function buildLevel1Conselve(
   scene.add(ambient, hemi, sun);
 
   // Wet Sanpietrini cobblestone ground (zero-glitch subdivided plane)
-  const cobbleTex = loadPS1Texture('/assets/textures/cobble-wet-ps1.jpg', 24, 24);
+  const cobbleTex = loadPS1Texture('assets/textures/cobble-wet-ps1.jpg', 24, 24);
   const groundMat = createPS1Material({ map: cobbleTex, color: 0xc2cbd4, snap: false });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 32, 32), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -336,14 +336,14 @@ export function buildLevel1Conselve(
   }
 
   // Textures for Conselve Veneto facades, terracotta roofs & PAE iconography
-  const facadeVenetoTex = loadPS1Texture('/assets/textures/facade-veneto-ps1.jpg', 2, 1);
-  const roofCoppiTex = loadPS1Texture('/assets/textures/roof-coppi-ps1.jpg', 3, 2);
-  const wallPorticiTex = loadPS1Texture('/assets/textures/wall-portici-ps1.jpg', 2, 1);
-  const wallSuperTex = loadPS1Texture('/assets/textures/wall-supermarket-ps1.jpg', 2, 1);
-  const wallWarehouseTex = loadPS1Texture('/assets/textures/wall-warehouse-ps1.jpg', 2, 1);
-  const paeTex = loadPS1Texture('/assets/existing/pae-logo.png', 1, 1);
-  const sacriTex = loadPS1Texture('/assets/existing/sacrifikabile.png', 1, 1);
-  const coverTex = loadPS1Texture('/assets/existing/cover.jpeg', 1, 1);
+  const facadeVenetoTex = loadPS1Texture('assets/textures/facade-veneto-ps1.jpg', 2, 1);
+  const roofCoppiTex = loadPS1Texture('assets/textures/roof-coppi-ps1.jpg', 3, 2);
+  const wallPorticiTex = loadPS1Texture('assets/textures/wall-portici-ps1.jpg', 2, 1);
+  const wallSuperTex = loadPS1Texture('assets/textures/wall-supermarket-ps1.jpg', 2, 1);
+  const wallWarehouseTex = loadPS1Texture('assets/textures/wall-warehouse-ps1.jpg', 2, 1);
+  const paeTex = loadPS1Texture('assets/existing/pae-logo.png', 1, 1);
+  const sacriTex = loadPS1Texture('assets/existing/sacrifikabile.png', 1, 1);
+  const coverTex = loadPS1Texture('assets/existing/cover.jpeg', 1, 1);
 
   const roofMat = createPS1Material({ map: roofCoppiTex, color: 0xd8c8be });
   const trimMat = createPS1Material({ color: 0x3b3835 });
@@ -1220,7 +1220,7 @@ export function buildLevel1Conselve(
         shirtColor: 0x4f483b,
         pantsColor: 0x38342e,
         hairColor: 0xa2a2a8,
-        faceUrl: '/assets/textures/faces/maritan.jpg',
+        faceUrl: 'assets/textures/faces/maritan.jpg',
         shirtPrint: 'MARITAN_JACKET',
         hairStyle: 'slick_grey',
         holdStick: true,
@@ -1230,14 +1230,14 @@ export function buildLevel1Conselve(
           speaker: 'EL VECIO MARITAN',
           color: '#e5d4a1',
           voiceId: 'maritan_1',
-          portraitUrl: '/assets/textures/faces/maritan.jpg',
+          portraitUrl: 'assets/textures/faces/maritan.jpg',
           text: 'Veneto d’acciaio, gente sveglia senza modestia! Tasi bocia, ciapa sto baston che ghe xe i cani, boia zio man!',
         },
         {
           speaker: 'EL VECIO MARITAN',
           color: '#e5d4a1',
           voiceId: 'maritan_2',
-          portraitUrl: '/assets/textures/faces/maritan.jpg',
+          portraitUrl: 'assets/textures/faces/maritan.jpg',
           text: 'E se te scappa, pìsciaghe sora al Comune e sui SUV dei paroni. Scrantch!',
         },
       ],

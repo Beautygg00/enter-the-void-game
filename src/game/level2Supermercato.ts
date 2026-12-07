@@ -97,7 +97,7 @@ export function buildLevel2Supermercato(
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  const checkerTex = loadPS1Texture('/assets/existing/frames/pavimento.jpg', 1, 6);
+  const checkerTex = loadPS1Texture('assets/existing/frames/pavimento.jpg', 1, 6);
   const centerRun = new THREE.Mesh(
     new THREE.PlaneGeometry(4.2, 42, 2, 16),
     createPS1Material({
@@ -135,7 +135,7 @@ export function buildLevel2Supermercato(
   }
 
   // Perimeter Supermarket Walls
-  const superTex = loadPS1Texture('/assets/textures/wall-supermarket-ps1.jpg', 5, 1);
+  const superTex = loadPS1Texture('assets/textures/wall-supermarket-ps1.jpg', 5, 1);
   const wallMat = createPS1Material({ map: superTex, color: 0xd0ffff });
   const perimeter: { x: number; z: number; w: number; d: number; ry: number }[] = [
     { x: 0, z: -24, w: 38, d: 1, ry: 0 },
@@ -158,7 +158,7 @@ export function buildLevel2Supermercato(
   });
 
   // 4 Supermarket Shelving Aisles
-  const shelfTex = loadPS1Texture('/assets/textures/wall-supermarket-ps1.jpg', 3, 1);
+  const shelfTex = loadPS1Texture('assets/textures/wall-supermarket-ps1.jpg', 3, 1);
   const shelfMat = createPS1Material({ map: shelfTex, color: 0xe6ffff });
   const aisleSpecs: { x: number; z: number; w: number; d: number }[] = [
     { x: -9.5, z: -4, w: 2.2, d: 18 },
@@ -188,7 +188,7 @@ export function buildLevel2Supermercato(
   colliders.push({ id: 'deli-counter', minX: -9.1, maxX: -1.9, minZ: 15.35, maxZ: 16.65, maxY: 1.2 });
 
   // Hanging MANHUNT 2 / FIKA / SACRI-FIKa-BILE neon banners
-  const sacriTex = loadPS1Texture('/assets/existing/sacrifikabile.png', 1, 1);
+  const sacriTex = loadPS1Texture('assets/existing/sacrifikabile.png', 1, 1);
   const fikaBanner = new THREE.Mesh(
     new THREE.PlaneGeometry(5.5, 1.8),
     createPS1Material({
