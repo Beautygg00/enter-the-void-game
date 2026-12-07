@@ -1,0 +1,226 @@
+import * as THREE from 'three';
+import type { PS1HumanoidRig } from './characters';
+
+export interface ColliderBox {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  maxY: number;
+  kind?: string;
+}
+
+export type WeaponId = 'pistol' | 'bottle' | 'stick' | 'shotgun';
+
+export interface PlayerState {
+  hp: number;
+  maxHp: number;
+  drunk: number; // 0..1 (Spritz Campari)
+  bladder: number; // 0..1
+  ammo: number;
+  magAmmo: number;
+  magSize: number;
+  shotgunAmmo: number;
+  hasShotgun: boolean;
+  activeWeapon: WeaponId;
+  spritzBottles: number;
+  score: number;
+  combo: number;
+  comboTimer: number;
+  reloadingUntil: number;
+}
+
+export interface LevelStats {
+  actNumber: 1 | 2 | 3;
+  spritzDrunk: number;
+  litersPeed: number;
+  autoveloxFried: number;
+  autoveloxTotal: number;
+  enemiesDown: number;
+  enemiesTarget: number;
+  comunePeed: boolean;
+  suvsPeed: number;
+  slipsCaused: number;
+  propsBroken: number;
+  cartsKicked: number;
+  barrelsExploded: number;
+  bossDefeated: boolean;
+  maxCombo: number;
+  timeSeconds: number;
+}
+
+export interface DialogueLine {
+  speaker: string;
+  color: string;
+  text: string;
+  voiceId?: string;
+  portraitUrl?: string;
+}
+
+export interface NPCEntity {
+  id: string;
+  name: string;
+  roleTag: string;
+  color: string;
+  position: THREE.Vector3;
+  mesh: THREE.Group;
+  interactRadius: number;
+  talked: boolean;
+  onInteract: () => DialogueLine[];
+  update?: (dt: number, elapsed: number) => void;
+}
+
+export type EnemyKind = 'sbirro' | 'paron' | 'cane';
+
+export interface EnemyEntity {
+  id: string;
+  kind: EnemyKind;
+  name: string;
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  knockbackVel: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  height: number;
+  state: 'patrol' | 'chase' | 'telegraph' | 'stunned' | 'slipped' | 'dead';
+  stunnedUntil: number;
+  telegraphUntil: number;
+  attackCooldown: number;
+  hitFlashUntil: number;
+  mesh: THREE.Group;
+  homePos: THREE.Vector3;
+  patrolAngle: number;
+  onDeath?: () => void;
+}
+
+export interface EnemyProjectile {
+  mesh: THREE.Mesh;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  life: number;
+  dmg: number;
+}
+
+export interface DestructibleProp {
+  id: string;
+  kind: 'bottle' | 'sign' | 'suv_glass' | 'cart' | 'asbestos_barrel';
+  label: string;
+  points: number;
+  flashWord: string;
+  position: THREE.Vector3;
+  radius: number;
+  height: number;
+  mesh: THREE.Object3D;
+  destroyed: boolean;
+  alarmTriggered?: boolean;
+  alarmUntil?: number;
+  alarmLight?: THREE.PointLight;
+  vel?: THREE.Vector3;
+  spin?: THREE.Vector3;
+  rolling?: boolean;
+}
+
+export interface PeePuddle {
+  x: number;
+  z: number;
+  radius: number;
+  expiresAt: number;
+}
+
+export interface PickupEntity {
+  id: string;
+  kind: 'spritz' | 'ammo' | 'medkit' | 'shotgun_ammo';
+  label: string;
+  position: THREE.Vector3;
+  mesh: THREE.Object3D;
+  collected: boolean;
+}
+
+export interface AutoveloxEntity {
+  id: string;
+  name: string;
+  position: THREE.Vector3;
+  radius: number;
+  height: number;
+  shortCircuit: number; // 0..1
+  destroyed: boolean;
+  mesh: THREE.Group;
+  sparkLight: THREE.PointLight;
+  beacon?: THREE.Mesh;
+}
+
+export interface TaggedPeeTarget {
+  id: string;
+  label: string;
+  flashWord: string;
+  points: number;
+  bounds: ColliderBox;
+  lastRewardAt: number;
+  rewardedCount: number;
+  isComune?: boolean;
+  isSuv?: boolean;
+}
+
+export interface BossEntity {
+  name: string;
+  position: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  maxShield: number;
+  shieldDownUntil: number;
+  state: 'active' | 'staggered' | 'dead';
+  attackCooldown: number;
+  chargeCooldown: number;
+  chargeDir: THREE.Vector3;
+  chargeTimer: number;
+  hitFlashUntil: number;
+  mesh: THREE.Group;
+  shieldMesh: THREE.Mesh;
+  radius: number;
+  height: number;
+}
+
+export interface MasterTapePickup {
+  position: THREE.Vector3;
+  mesh: THREE.Group;
+  spawned: boolean;
+  collected: boolean;
+}
+
+export interface GameLevel {
+  actNumber: 1 | 2 | 3;
+  title: string;
+  shortTitle: string;
+  instrumentalSlot: 'level1' | 'level2' | 'level3';
+  scene: THREE.Scene;
+  spawnPos: THREE.Vector3;
+  spawnYaw: number;
+  arenaHalfSize: number;
+  colliders: ColliderBox[];
+  npcs: NPCEntity[];
+  npcRigs: Map<string, PS1HumanoidRig>;
+  enemies: EnemyEntity[];
+  enemyRigs: Map<string, PS1HumanoidRig>;
+  pickups: PickupEntity[];
+  autoveloxes: AutoveloxEntity[];
+  taggedTargets: TaggedPeeTarget[];
+  destructibles: DestructibleProp[];
+  radarExitPos: THREE.Vector3;
+  exitPortalPos?: THREE.Vector3;
+  exitPortalRadius?: number;
+  openingDialogue?: DialogueLine[];
+  boss?: BossEntity;
+  masterTape?: MasterTapePickup;
+  getObjectives: (stats: LevelStats) => {
+    lines: { ok: boolean; text: string }[];
+    readyToAdvance: boolean;
+    exitHint: string;
+  };
+  spawnExplosion: (pos: THREE.Vector3, color?: number) => void;
+  spawnGlassBurst: (pos: THREE.Vector3, color?: number) => void;
+  spawnPickup: (kind: 'spritz' | 'ammo' | 'shotgun_ammo', pos: THREE.Vector3) => void;
+  updateEffects: (dt: number, elapsed: number) => void;
+}

@@ -1,0 +1,546 @@
+import * as THREE from 'three';
+import { createPS1Material, loadPS1Texture, makePixelTexture } from '../engine/ps1Material';
+import { ModelRegistry } from '../engine/modelLoader';
+import { createPS1Dog, createPS1Humanoid, type PS1HumanoidRig } from './characters';
+import {
+  createBurstHelpers,
+  makeAmmoMesh,
+  makeBlobShadow,
+  makeNameplateSprite,
+  makeSignTexture,
+  makeSpritzMesh,
+  type SparkBurst,
+} from './levelHelpers';
+import type {
+  BossEntity,
+  ColliderBox,
+  DestructibleProp,
+  DialogueLine,
+  EnemyEntity,
+  GameLevel,
+  LevelStats,
+  MasterTapePickup,
+  NPCEntity,
+  PickupEntity,
+} from './types';
+
+function makeAsbestosBarrel(): THREE.Group {
+  const g = new THREE.Group();
+  const drumMat = createPS1Material({ color: 0xcc5511 });
+  const stripeMat = createPS1Material({ color: 0xffe600 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.25, 8), drumMat);
+  drum.position.y = 0.63;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.24, 8), stripeMat);
+  band.position.y = 0.65;
+  g.add(drum, band, makeBlobShadow(0.65));
+  return g;
+}
+
+function makeBossSUV(models: ModelRegistry): {
+  group: THREE.Group;
+  shieldMesh: THREE.Mesh;
+} {
+  const g = new THREE.Group();
+  const hull = new THREE.Group();
+  const armorMat = createPS1Material({ color: 0x16181e });
+  const trimMat = createPS1Material({ color: 0x7c1820 });
+  const grillMat = createPS1Material({ color: 0xff2211, emissive: 0x881100, unlit: true });
+  const wheelMat = createPS1Material({ color: 0x101012 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.45, 7.6), armorMat);
+  body.position.y = 1.25;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 4.4), trimMat);
+  cabin.position.set(0, 2.5, -0.3);
+  const ramGrill = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.7, 0.4), grillMat);
+  ramGrill.position.set(0, 0.9, 3.9);
+  const turret = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 1.2), grillMat);
+  turret.position.set(0, 3.3, 0);
+  hull.add(body, cabin, ramGrill, turret);
+
+  for (const [wx, wz] of [
+    [-1.95, 2.3],
+    [1.95, 2.3],
+    [-1.95, -2.3],
+    [1.95, -2.3],
+  ]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 8), wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, 0.7, wz);
+    hull.add(w);
+  }
+
+  models.tryGetModel('suv-paron').then((custom) => {
+    if (custom) {
+      hull.clear();
+      custom.scale.multiplyScalar(1.75);
+      hull.add(custom);
+    }
+  });
+
+  const shieldMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(4.8, 14, 10),
+    createPS1Material({
+      color: 0x44ffff,
+      transparent: true,
+      opacity: 0.28,
+      unlit: true,
+      snap: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  shieldMesh.position.y = 1.7;
+
+  g.add(hull, shieldMesh, makeBlobShadow(4.4));
+  return { group: g, shieldMesh };
+}
+
+export function buildLevel3Capannone(
+  models: ModelRegistry,
+  onMidoriFlash: () => void
+): GameLevel {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x465864);
+  scene.fog = new THREE.FogExp2(0x465864, 0.017);
+
+  const skyTex = loadPS1Texture('/assets/textures/sky-padana-ps1.jpg', 2, 1);
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(95, 16, 10),
+    createPS1Material({ map: skyTex, side: THREE.BackSide, unlit: true, fog: false, snap: false })
+  );
+  scene.add(skyDome);
+
+  const colliders: ColliderBox[] = [];
+  const npcs: NPCEntity[] = [];
+  const npcRigs = new Map<string, PS1HumanoidRig>();
+  const enemies: EnemyEntity[] = [];
+  const enemyRigs = new Map<string, PS1HumanoidRig>();
+  const pickups: PickupEntity[] = [];
+  const destructibles: DestructibleProp[] = [];
+  const bursts: SparkBurst[] = [];
+
+  const ambient = new THREE.AmbientLight(0xb2c8d6, 1.0);
+  const hemi = new THREE.HemisphereLight(0xd2e4f0, 0x4c443c, 0.95);
+  scene.add(ambient, hemi);
+
+  // South Zone: Foggy Veneto Fields | North Zone: Concrete Warehouse Floor
+  const fieldTex = makePixelTexture(
+    64,
+    64,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#31422e';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 8) {
+        ctx.fillStyle = y % 16 === 0 ? '#273624' : '#3a4e36';
+        ctx.fillRect(0, y, w, 4);
+      }
+    },
+    18,
+    18
+  );
+  const fieldGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(56, 38, 18, 12),
+    createPS1Material({ map: fieldTex, snap: false })
+  );
+  fieldGround.rotation.x = -Math.PI / 2;
+  fieldGround.position.set(0, 0, 23);
+  scene.add(fieldGround);
+
+  // Asphalt provinciale road leading straight into Capannone Amianto
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.5, 42, 2, 10),
+    createPS1Material({
+      color: 0x353940,
+      snap: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0.03, 21);
+  scene.add(road);
+
+  const concreteFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(52, 42, 20, 16),
+    createPS1Material({ color: 0x565c62, snap: false })
+  );
+  concreteFloor.rotation.x = -Math.PI / 2;
+  concreteFloor.position.set(0, 0.01, -15);
+  scene.add(concreteFloor);
+
+  // Warehouse Asbestos Corrugated Walls + Roof
+  const warehouseTex = loadPS1Texture('/assets/textures/wall-warehouse-ps1.jpg', 5, 1);
+  const wallMat = createPS1Material({ map: warehouseTex, color: 0xd8ded8 });
+  const whWalls: { x: number; z: number; w: number; d: number }[] = [
+    { x: 0, z: -36, w: 52, d: 1.5 }, // North back wall
+    { x: -26, z: -15, w: 1.5, d: 42 }, // West wall
+    { x: 26, z: -15, w: 1.5, d: 42 }, // East wall
+    { x: -16, z: 5.5, w: 20, d: 1.5 }, // South-West front wall (leaves wide open gate!)
+    { x: 16, z: 5.5, w: 20, d: 1.5 }, // South-East front wall
+  ];
+  whWalls.forEach((w, idx) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w.w, 8.5, w.d), wallMat);
+    m.position.set(w.x, 4.25, w.z);
+    scene.add(m);
+    colliders.push({
+      id: `wh-wall-${idx}`,
+      minX: w.x - w.w * 0.5,
+      maxX: w.x + w.w * 0.5,
+      minZ: w.z - w.d * 0.5,
+      maxZ: w.z + w.d * 0.5,
+      maxY: 8.5,
+    });
+  });
+
+  const whRoof = new THREE.Mesh(
+    new THREE.PlaneGeometry(52, 42),
+    createPS1Material({ color: 0x2a2e30, side: THREE.DoubleSide, snap: false })
+  );
+  whRoof.rotation.x = Math.PI / 2;
+  whRoof.position.set(0, 8.5, -15);
+  scene.add(whRoof);
+
+  const whBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 2.4),
+    createPS1Material({
+      map: makeSignTexture('AMIANTO SRL', 'SIAMO IN FALLOUT', '#241404', '#ffaa22', '#ff3300'),
+      unlit: true,
+    })
+  );
+  whBanner.position.set(0, 6.4, 6.35);
+  scene.add(whBanner);
+
+  // Industrial red + toxic green lights inside Capannone
+  for (const [lx, lz, col] of [
+    [-12, -10, 0x33ff66],
+    [12, -10, 0xff4422],
+    [0, -24, 0xff5522],
+  ] as [number, number, number][]) {
+    const pl = new THREE.PointLight(col, 24, 30, 1.2);
+    pl.position.set(lx, 6.8, lz);
+    scene.add(pl);
+  }
+
+  // Stacked glowing CRT screens inside warehouse (TeleConselve / Schermo video frames)
+  const screenTex1 = loadPS1Texture('/assets/existing/frames/schermo.jpg', 1, 1);
+  const screenTex2 = loadPS1Texture('/assets/existing/frames/telegiornale.jpg', 1, 1);
+  const tv1 = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 2.2, 1.4),
+    createPS1Material({ map: screenTex1, unlit: true })
+  );
+  tv1.position.set(-21, 1.1, -24);
+  tv1.rotation.y = 0.5;
+  const tv2 = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 2.2, 1.4),
+    createPS1Material({ map: screenTex2, unlit: true })
+  );
+  tv2.position.set(21, 1.1, -24);
+  tv2.rotation.y = -0.5;
+  scene.add(tv1, tv2);
+
+  // 6 Explosive Asbestos Barrels around Capannone floor
+  const barrelCoords: [number, number][] = [
+    [-10, -4],
+    [10, -4],
+    [-12, -17],
+    [12, -17],
+    [-8, -28],
+    [8, -28],
+  ];
+  barrelCoords.forEach(([bx, bz], idx) => {
+    const bm = makeAsbestosBarrel();
+    bm.position.set(bx, 0, bz);
+    scene.add(bm);
+    destructibles.push({
+      id: `barrel-${idx}`,
+      kind: 'asbestos_barrel',
+      label: 'FUSTO AMIANTO ESPLOSO',
+      points: 250,
+      flashWord: 'SIAMO IN FALLOUT',
+      position: new THREE.Vector3(bx, 0, bz),
+      radius: 0.75,
+      height: 1.3,
+      mesh: bm,
+      destroyed: false,
+    });
+  });
+
+  // Spritz & Ammo pickups along fields & warehouse sides
+  const pickupList: { kind: 'spritz' | 'ammo' | 'shotgun_ammo'; x: number; z: number }[] = [
+    { kind: 'spritz', x: -3.2, z: 24 },
+    { kind: 'spritz', x: -18, z: -2 },
+    { kind: 'spritz', x: 18, z: -20 },
+    { kind: 'shotgun_ammo', x: 3.5, z: 12 },
+    { kind: 'shotgun_ammo', x: -19, z: -16 },
+    { kind: 'ammo', x: 19, z: -8 },
+  ];
+  pickupList.forEach((ep, idx) => {
+    const mesh =
+      ep.kind === 'spritz'
+        ? makeSpritzMesh(models)
+        : makeAmmoMesh(ep.kind === 'shotgun_ammo');
+    mesh.position.set(ep.x, 0.18, ep.z);
+    scene.add(mesh);
+    pickups.push({
+      id: `a3-pickup-${idx}`,
+      kind: ep.kind,
+      label:
+        ep.kind === 'spritz'
+          ? 'Spritz Campari'
+          : ep.kind === 'shotgun_ammo'
+            ? 'Cartucce Sparachiodi'
+            : 'Munizioni Beretta',
+      position: new THREE.Vector3(ep.x, 0.18, ep.z),
+      mesh,
+      collected: false,
+    });
+  });
+
+  // NPC 1: Midori Sovietica in the foggy Veneto fields!
+  const midoriRig = createPS1Humanoid({
+    id: 'midori',
+    skinColor: 0xe6c8ba,
+    shirtColor: 0x0a0a0e,
+    pantsColor: 0x0d0d11,
+    hairColor: 0x0b0b0e,
+    shirtPrint: 'CORSET',
+    hairStyle: 'bob_bangs',
+    bodyType: 'female_alt',
+    sunglasses: true,
+    holdXanax: true,
+    scale: 0.96,
+  });
+  midoriRig.group.position.set(-4.5, 0, 22);
+  midoriRig.group.rotation.y = 0.6;
+  const mTag = makeNameplateSprite('Midori Sovietica', '#ff66cc');
+  mTag.position.y = 2.75;
+  midoriRig.group.add(mTag, makeBlobShadow(0.55));
+  scene.add(midoriRig.group);
+  npcRigs.set('midori', midoriRig);
+
+  npcs.push({
+    id: 'midori',
+    name: 'Midori Sovietica',
+    roleTag: 'RED FLAG / CASCHETTO',
+    color: '#ff66cc',
+    position: new THREE.Vector3(-4.5, 0, 22),
+    mesh: midoriRig.group,
+    interactRadius: 3.8,
+    talked: false,
+    onInteract: (): DialogueLine[] => {
+      onMidoriFlash();
+      return [
+        {
+          speaker: 'MIDORI SOVIETICA',
+          color: '#ff66cc',
+          voiceId: 'midori_1',
+          text: 'Caschetto, New Rock e Xanax nella nebbia... il Paron tiene il master là dentro nel capannone.',
+        },
+        {
+          speaker: 'MIDORI SOVIETICA',
+          color: '#ff66cc',
+          voiceId: 'midori_2',
+          text: 'Buttali giù gli scudi col piscio o coi fusti d’amianto. Finiscilo, bocia.',
+        },
+      ];
+    },
+  });
+
+  // NPC 2: No Label at synth desk inside warehouse entrance
+  const nlRig = createPS1Humanoid({
+    id: 'nolabel-act3',
+    skinColor: 0xd8b190,
+    shirtColor: 0x16161d,
+    pantsColor: 0x242834,
+    hairColor: 0x251b14,
+    shirtPrint: 'PAE',
+    hairStyle: 'messy',
+    headphones: true,
+  });
+  nlRig.group.position.set(5.2, 0, 4.5);
+  nlRig.group.rotation.y = -0.8;
+  const nlTag = makeNameplateSprite('No Label (Carlo)', '#d4af37');
+  nlTag.position.y = 2.75;
+  nlRig.group.add(nlTag, makeBlobShadow(0.55));
+  scene.add(nlRig.group);
+  npcRigs.set('nolabel-act3', nlRig);
+
+  npcs.push({
+    id: 'nolabel-act3',
+    name: 'No Label (Carlo)',
+    roleTag: 'CYBERPADANIA / BOSS GATE',
+    color: '#d4af37',
+    position: new THREE.Vector3(5.2, 0, 4.5),
+    mesh: nlRig.group,
+    interactRadius: 3.8,
+    talked: false,
+    onInteract: (): DialogueLine[] => [
+      {
+        speaker: 'NO LABEL',
+        color: '#d4af37',
+        voiceId: 'nolabel_act3_1',
+        text: 'Daghe bocia! El Paron xe là drento col SUV blindato.',
+      },
+      {
+        speaker: 'NO LABEL',
+        color: '#d4af37',
+        voiceId: 'nolabel_act3_2',
+        text: 'Manda in corto i scudi col piscio [F] o spara ai fusti d’amianto e riprendemose Enter the Void!',
+      },
+    ],
+  });
+
+  // 2 Stray Dogs guarding the foggy field road
+  [
+    [-4, 14],
+    [4, 16],
+  ].forEach(([dx, dz], idx) => {
+    const dog = createPS1Dog();
+    dog.add(makeBlobShadow(0.48));
+    dog.position.set(dx, 0, dz);
+    scene.add(dog);
+    enemies.push({
+      id: `a3-dog-${idx}`,
+      kind: 'cane',
+      name: `Cane dei Campi #${idx + 1}`,
+      position: new THREE.Vector3(dx, 0, dz),
+      velocity: new THREE.Vector3(),
+      knockbackVel: new THREE.Vector3(),
+      hp: 45,
+      maxHp: 45,
+      radius: 0.55,
+      height: 0.9,
+      state: 'patrol',
+      stunnedUntil: 0,
+      telegraphUntil: 0,
+      attackCooldown: 0,
+      hitFlashUntil: 0,
+      mesh: dog,
+      homePos: new THREE.Vector3(dx, 0, dz),
+      patrolAngle: idx * 1.4,
+    });
+  });
+
+  // BOSS: Il Paron dell'Amianto (SUV Blindato Mecha)
+  const { group: bossGroup, shieldMesh } = makeBossSUV(models);
+  bossGroup.position.set(0, 0, -21);
+  scene.add(bossGroup);
+
+  const boss: BossEntity = {
+    name: 'IL PARON DELL’AMIANTO // SUV BLINDATO',
+    position: new THREE.Vector3(0, 0, -21),
+    hp: 450,
+    maxHp: 450,
+    shield: 100,
+    maxShield: 100,
+    shieldDownUntil: 0,
+    state: 'active',
+    attackCooldown: 2.0,
+    chargeCooldown: 6.5,
+    chargeDir: new THREE.Vector3(0, 0, 1),
+    chargeTimer: 0,
+    hitFlashUntil: 0,
+    mesh: bossGroup,
+    shieldMesh,
+    radius: 3.4,
+    height: 3.4,
+  };
+
+  // Master Tape Pickup (spawned at Boss death spot!)
+  const coverTex = loadPS1Texture('/assets/existing/cover.jpeg', 1, 1);
+  const tapeGroup = new THREE.Group();
+  const tapeBox = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 1.1, 0.25),
+    createPS1Material({ map: coverTex, unlit: true })
+  );
+  const tapeAura = new THREE.PointLight(0xffe600, 18, 12, 1.2);
+  tapeGroup.add(tapeBox, tapeAura);
+  tapeGroup.visible = false;
+  scene.add(tapeGroup);
+
+  const masterTape: MasterTapePickup = {
+    position: new THREE.Vector3(0, 1.2, -21),
+    mesh: tapeGroup,
+    spawned: false,
+    collected: false,
+  };
+
+  const { spawnExplosion, spawnGlassBurst, spawnPickup, updateBursts } = createBurstHelpers(
+    scene,
+    bursts,
+    pickups,
+    models
+  );
+
+  const updateEffects = (dt: number, elapsed: number): void => {
+    for (const p of pickups) {
+      if (!p.collected) p.mesh.rotation.y = elapsed * 2.0;
+    }
+    if (masterTape.spawned && !masterTape.collected) {
+      masterTape.mesh.rotation.y = elapsed * 2.6;
+      masterTape.mesh.position.y = 1.25 + Math.sin(elapsed * 3.5) * 0.2;
+    }
+    if (boss.state !== 'dead') {
+      boss.shieldMesh.visible = boss.shield > 0;
+      if (boss.shieldMesh.visible) {
+        boss.shieldMesh.rotation.y = elapsed * 1.4;
+      }
+    } else {
+      boss.shieldMesh.visible = false;
+    }
+    updateBursts(dt);
+  };
+
+  return {
+    actNumber: 3,
+    title: 'ATTO 03: CAMPI & CAPANNONE AMIANTO — SIAMO IN FALLOUT',
+    shortTitle: 'ATTO 03: CAPANNONE AMIANTO',
+    instrumentalSlot: 'level3',
+    scene,
+    spawnPos: new THREE.Vector3(0, 1.68, 34),
+    spawnYaw: 0,
+    arenaHalfSize: 40,
+    colliders,
+    npcs,
+    npcRigs,
+    enemies,
+    enemyRigs,
+    pickups,
+    autoveloxes: [],
+    taggedTargets: [],
+    destructibles,
+    radarExitPos: new THREE.Vector3(0, 0, -21),
+    boss,
+    masterTape,
+    openingDialogue: [
+      {
+        speaker: 'NO LABEL (VIA RADIO)',
+        color: '#d4af37',
+        voiceId: 'nolabel_act3_1',
+        text: 'Sei nei campi verso el Capannone dell’Amianto! Il Paron ha blindato el SUV con dentro il master di Enter the Void.',
+      },
+      {
+        speaker: 'NO LABEL (VIA RADIO)',
+        color: '#d4af37',
+        voiceId: 'nolabel_act3_2',
+        text: 'Manda in corto i scudi col piscio [F] o fai saltare i fusti d’amianto. Riprendemose el disco!',
+      },
+    ],
+    getObjectives: (s: LevelStats) => {
+      const okBoss = s.bossDefeated;
+      const okTape = masterTape.collected;
+      return {
+        lines: [
+          { ok: okBoss, text: okBoss ? 'SUV Blindato distrutto!' : 'Distruggi SUV Blindato (Scudi: Piscio/Fusti)' },
+          { ok: okTape, text: okTape ? 'Master recuperato!' : 'Raccogli il Master di Enter the Void' },
+        ],
+        readyToAdvance: okBoss && okTape,
+        exitHint: okBoss ? '-> RACCOGLI IL MASTER A TERRA!' : 'Piscia [F] o Spara ai Fusti d’Amianto!',
+      };
+    },
+    spawnExplosion,
+    spawnGlassBurst,
+    spawnPickup,
+    updateEffects,
+  };
+}

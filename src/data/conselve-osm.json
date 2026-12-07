@@ -1,0 +1,228 @@
+{
+  "source": "fallback",
+  "center": {
+    "lat": 45.2298,
+    "lon": 11.8722,
+    "scale": 0.55
+  },
+  "buildings": [
+    {
+      "id": "duomo",
+      "name": "Duomo di San Lorenzo",
+      "kind": "duomo",
+      "x": 28,
+      "z": -18,
+      "w": 18,
+      "d": 28,
+      "h": 12
+    },
+    {
+      "id": "campanile",
+      "name": "Campanile",
+      "kind": "duomo",
+      "x": 40,
+      "z": -6,
+      "w": 5.5,
+      "d": 5.5,
+      "h": 26
+    },
+    {
+      "id": "comune",
+      "name": "Municipio di Conselve",
+      "kind": "comune",
+      "x": -24,
+      "z": -28,
+      "w": 22,
+      "d": 12,
+      "h": 9.5
+    },
+    {
+      "id": "portici-bar",
+      "name": "Bar dei Portici",
+      "kind": "bar",
+      "x": -30,
+      "z": 2,
+      "w": 12,
+      "d": 22,
+      "h": 8
+    },
+    {
+      "id": "portici-sud",
+      "name": "Portici Sud",
+      "kind": "portici",
+      "x": -28,
+      "z": 28,
+      "w": 14,
+      "d": 14,
+      "h": 8
+    },
+    {
+      "id": "supermercato",
+      "name": "Supermercato Ciano",
+      "kind": "supermarket",
+      "x": 26,
+      "z": 28,
+      "w": 20,
+      "d": 16,
+      "h": 7.5
+    },
+    {
+      "id": "palazzo-nord",
+      "name": "Via Roma Nord",
+      "kind": "building",
+      "x": 2,
+      "z": -46,
+      "w": 28,
+      "d": 12,
+      "h": 9
+    },
+    {
+      "id": "palazzo-est",
+      "name": "Condominio Est",
+      "kind": "building",
+      "x": 48,
+      "z": 10,
+      "w": 12,
+      "d": 24,
+      "h": 10
+    },
+    {
+      "id": "palazzo-sud",
+      "name": "Vicolo Sud",
+      "kind": "building",
+      "x": -4,
+      "z": 46,
+      "w": 26,
+      "d": 12,
+      "h": 8
+    },
+    {
+      "id": "garage-ovest",
+      "name": "Parcheggio Notturno",
+      "kind": "building",
+      "x": -48,
+      "z": -14,
+      "w": 12,
+      "d": 26,
+      "h": 7
+    },
+    {
+      "id": "edifici-se",
+      "name": "Case Via Matteotti",
+      "kind": "building",
+      "x": 46,
+      "z": -36,
+      "w": 14,
+      "d": 14,
+      "h": 8
+    },
+    {
+      "id": "edifici-so",
+      "name": "Case Via Vittorio Emanuele",
+      "kind": "building",
+      "x": -46,
+      "z": 38,
+      "w": 14,
+      "d": 14,
+      "h": 8
+    }
+  ],
+  "roads": [
+    {
+      "name": "Via Roma",
+      "width": 9,
+      "points": [
+        [
+          -58,
+          -10
+        ],
+        [
+          -16,
+          -10
+        ],
+        [
+          0,
+          -8
+        ],
+        [
+          16,
+          -10
+        ],
+        [
+          58,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "Piazza Cesare Battisti",
+      "width": 14,
+      "points": [
+        [
+          -18,
+          -10
+        ],
+        [
+          -18,
+          18
+        ],
+        [
+          14,
+          18
+        ],
+        [
+          14,
+          -10
+        ],
+        [
+          -18,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "Via Matteotti",
+      "width": 8,
+      "points": [
+        [
+          0,
+          -58
+        ],
+        [
+          0,
+          -10
+        ],
+        [
+          2,
+          18
+        ],
+        [
+          2,
+          58
+        ]
+      ]
+    },
+    {
+      "name": "Via Vittorio Emanuele",
+      "width": 7,
+      "points": [
+        [
+          -58,
+          20
+        ],
+        [
+          -18,
+          20
+        ],
+        [
+          14,
+          22
+        ],
+        [
+          58,
+          22
+        ]
+      ]
+    }
+  ]
+}
