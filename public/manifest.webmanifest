@@ -1,0 +1,18 @@
+{
+  "name": "ENTER THE VOID — Conselve Bootleg",
+  "short_name": "ENTER THE VOID",
+  "description": "Patrizia Artengo Edizioni [PART011] — 3-Act PS1/PS2 Arcade FPS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080b0e",
+  "theme_color": "#080b0e",
+  "icons": [
+    {
+      "src": "assets/existing/cover.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

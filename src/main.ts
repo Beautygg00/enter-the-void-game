@@ -22,6 +22,7 @@ import type {
 } from './game/types';
 import { ViewModelController } from './game/weapons';
 import { GameHUD } from './ui/hud';
+import { MobileControls } from './ui/mobileControls';
 
 const FLASH_WORDS = [
   'BOIA ZIO MAN',
@@ -43,6 +44,60 @@ const ps1 = new PS1Renderer(canvas);
 const audio = new AudioEngine();
 const models = new ModelRegistry();
 const hud = new GameHUD(hudRoot);
+
+function cycleGraphicsMode(): void {
+  const cur = ps1.getGraphicsMode();
+  const next = cur === 'ps2' ? 'hd' : cur === 'hd' ? 'ps1' : 'ps2';
+  ps1.setGraphicsMode(next);
+  hud.setGraphicsLabel(next);
+  audio.playBlip(620);
+  hud.pushToast(`GRAFICA: ${next === 'ps2' ? 'PS2 960×540' : next === 'hd' ? 'HD NATIVA' : 'PS1 426×240'}`);
+}
+
+const mobile = new MobileControls(hudRoot, {
+  onFire: () => {
+    if (running && !bookOpen && !pauseMenuOpen && dialogueQueue.length === 0) {
+      fireOrSwing(stats.timeSeconds);
+    }
+  },
+  onKick: () => {
+    if (running && !bookOpen && !pauseMenuOpen && dialogueQueue.length === 0) {
+      performKick(stats.timeSeconds);
+    }
+  },
+  onSpritz: () => {
+    if (running && !bookOpen && !pauseMenuOpen && dialogueQueue.length === 0) {
+      drinkSpritz(false);
+    }
+  },
+  onReload: () => {
+    if (running && !bookOpen && !pauseMenuOpen && dialogueQueue.length === 0) {
+      reloadPistol(stats.timeSeconds);
+    }
+  },
+  onInteract: () => {
+    if (!running || bookOpen || pauseMenuOpen) return;
+    if (dialogueQueue.length > 0) advanceDialogue();
+    else findNearestInteractable()?.run();
+  },
+  onPause: () => {
+    if (!running) return;
+    if (bookOpen) toggleBook();
+    else setPaused(!pauseMenuOpen);
+  },
+  onBook: () => {
+    if (running && !pauseMenuOpen) toggleBook();
+  },
+  onCycleGfx: cycleGraphicsMode,
+  onCycleWeapon: () => {
+    if (!running || bookOpen || pauseMenuOpen || dialogueQueue.length > 0) return;
+    const unlocked: WeaponId[] = ['pistol', 'bottle', 'stick'];
+    if (player.hasShotgun) unlocked.push('shotgun');
+    const idx = unlocked.indexOf(player.activeWeapon);
+    const next = unlocked[(idx + 1) % unlocked.length];
+    selectWeapon(next);
+  },
+});
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 130);
 const viewModel = new ViewModelController();
@@ -690,7 +745,7 @@ document.addEventListener('pointerlockchange', () => {
   const wasLocked = pointerLocked;
   pointerLocked = document.pointerLockElement === canvas;
   if (running) {
-    hud.setLockBanner(!pointerLocked && !pauseMenuOpen);
+    hud.setLockBanner(!pointerLocked && !pauseMenuOpen && !mobile.isTouchDevice());
     if (wasLocked && !pointerLocked && !bookOpen && !transitioning && !gameOver && dialogueQueue.length === 0) {
       pauseMenuOpen = true;
       audio.stopPeeLoop();
@@ -706,6 +761,7 @@ window.addEventListener('mousemove', (e) => {
 });
 
 function tryPointerLock(): void {
+  if (mobile.isTouchDevice()) return;
   try {
     const res = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
     if (res && typeof res.catch === 'function') res.catch(() => {});
@@ -741,9 +797,10 @@ function toggleBook(): void {
 function setPaused(next: boolean): void {
   pauseMenuOpen = next;
   hud.showPause(next);
-  hud.setLockBanner(!pointerLocked && !next);
+  hud.setLockBanner(!pointerLocked && !next && !mobile.isTouchDevice());
   if (next) {
     audio.stopPeeLoop();
+    mobile.setVisible(false);
     if (document.pointerLockElement) document.exitPointerLock();
   } else {
     tryPointerLock();
@@ -776,6 +833,7 @@ hud.onReturnToMenu(() => {
   dialogueQueue = [];
   audio.stopPeeLoop();
   audio.stopVoiceLine();
+  mobile.setVisible(false);
   if (document.pointerLockElement) document.exitPointerLock();
   hud.showBootScreen();
   audio.playBlip(340);
@@ -815,14 +873,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit3') selectWeapon('stick');
   else if (e.code === 'Digit4') selectWeapon('shotgun');
   else if (e.code === 'KeyQ') drinkSpritz(false);
-  else if (e.code === 'KeyG') {
-    const cur = ps1.getGraphicsMode();
-    const next = cur === 'ps2' ? 'hd' : cur === 'hd' ? 'ps1' : 'ps2';
-    ps1.setGraphicsMode(next);
-    hud.setGraphicsLabel(next);
-    audio.playBlip(620);
-    hud.pushToast(`GRAFICA: ${next === 'ps2' ? 'PS2 960×540' : next === 'hd' ? 'HD NATIVA' : 'PS1 426×240'}`);
-  } else if (e.code === 'KeyV' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+  else if (e.code === 'KeyG') cycleGraphicsMode(); else if (e.code === 'KeyV' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
     e.preventDefault();
     performKick(stats.timeSeconds);
   } else if (e.code === 'KeyR') reloadPistol(stats.timeSeconds);
@@ -855,7 +906,7 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
   hud.showPlayHUD(true);
   gameOver = false;
   running = true;
-  hud.setLockBanner(!pointerLocked);
+  hud.setLockBanner(!pointerLocked && !mobile.isTouchDevice());
   tryPointerLock();
   hud.triggerFlash(startAct === 1 ? 'CONSELVE' : startAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
 }
@@ -895,11 +946,15 @@ function loop(nowMs: number): void {
     stats.timeSeconds += dt;
     const t = stats.timeSeconds;
     const paused = dialogueQueue.length > 0 || bookOpen || pauseMenuOpen || transitioning;
+    mobile.setVisible(!paused && !gameOver);
 
     if (player.comboTimer > 0) {
       player.comboTimer -= dt;
       if (player.comboTimer <= 0) player.combo = 1;
     }
+
+    const mState = mobile.getState();
+    const { dx: touchDx, dy: touchDy } = mobile.consumeLookDelta();
 
     const lookSpeed = 2.2;
     if (!paused) {
@@ -907,24 +962,34 @@ function loop(nowMs: number): void {
       if (keys.has('ArrowRight')) yaw -= lookSpeed * dt;
       if (keys.has('ArrowUp')) pitch = Math.min(1.15, pitch + 1.5 * dt);
       if (keys.has('ArrowDown')) pitch = Math.max(-1.15, pitch - 1.5 * dt);
+      yaw -= touchDx * 0.0055;
+      pitch = Math.max(-1.15, Math.min(1.15, pitch - touchDy * 0.0048));
+      if (mState.fireHeld) fireOrSwing(t);
     }
 
     let moveSpeed = 0;
     if (!paused) {
-      let forward = 0;
-      let strafe = 0;
+      let forward = mState.forward;
+      let strafe = mState.strafe;
       if (keys.has('KeyW')) forward += 1;
       if (keys.has('KeyS')) forward -= 1;
       if (keys.has('KeyD')) strafe += 1;
       if (keys.has('KeyA')) strafe -= 1;
 
+      const mag = Math.hypot(forward, strafe);
+      if (mag > 1) {
+        forward /= mag;
+        strafe /= mag;
+      }
+
       const fwdVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
       const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
       const moveDir = new THREE.Vector3().addScaledVector(fwdVec, forward).addScaledVector(rightVec, strafe);
 
-      if (moveDir.lengthSq() > 0.01) {
+      if (moveDir.lengthSq() > 0.005) {
+        const inputAmt = Math.min(1, Math.hypot(forward, strafe));
         moveDir.normalize();
-        const speed = 7.6 + player.drunk * 2.4;
+        const speed = (7.6 + player.drunk * 2.4) * inputAmt;
         moveSpeed = speed;
         playerPos.addScaledVector(moveDir, speed * dt);
         resolveCircleAABB(playerPos, 0.55, world.colliders, world.arenaHalfSize);
@@ -942,7 +1007,7 @@ function loop(nowMs: number): void {
     player.drunk = Math.max(0.04, player.drunk - dt * 0.006);
     audio.setDrunkMix(player.drunk);
 
-    const wantPee = (keys.has('KeyF') || mouseRightDown) && !paused && player.bladder > 0.02;
+    const wantPee = (keys.has('KeyF') || mouseRightDown || mState.peeHeld) && !paused && player.bladder > 0.02;
     if (wantPee) {
       player.bladder = Math.max(0, player.bladder - dt * 0.15);
       stats.litersPeed += dt * 0.45;
@@ -1329,12 +1394,14 @@ function loop(nowMs: number): void {
 
     const near = !paused ? findNearestInteractable() : null;
     hud.setPrompt(near?.label ?? null);
+    mobile.setInteractLabel(near?.label ?? null);
     hud.update(player, stats, world, t);
     hud.drawRadar(playerPos, yaw, world, t);
 
     xeroxBurst = Math.max(0, xeroxBurst - dt * 4.5);
     hurtBurst = Math.max(0, hurtBurst - dt * 3.0);
   } else {
+    mobile.setVisible(false);
     const idleT = nowMs * 0.0003;
     camera.position.set(Math.sin(idleT) * 14, 4.2, Math.cos(idleT) * 14);
     camera.lookAt(0, 2.2, -6);
