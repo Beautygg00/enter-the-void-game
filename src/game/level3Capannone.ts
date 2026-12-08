@@ -73,6 +73,7 @@ function makeBossSUV(models: ModelRegistry): {
     if (custom) {
       hull.clear();
       custom.scale.multiplyScalar(1.75);
+      custom.position.set(0, 0, -0.33);
       hull.add(custom);
     }
   });

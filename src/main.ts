@@ -1261,7 +1261,18 @@ function loop(nowMs: number): void {
     for (const npc of world.npcs) {
       npc.update?.(dt, t);
       const rig = world.npcRigs.get(npc.id);
-      if (rig) animatePS1Humanoid(rig, 'idle', t);
+      if (rig) {
+        let lookYaw: number | undefined;
+        const dx = playerPos.x - npc.position.x;
+        const dz = playerPos.z - npc.position.z;
+        if (dx * dx + dz * dz < 7.5 * 7.5) {
+          let rel = Math.atan2(dx, dz) - npc.mesh.rotation.y;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          lookYaw = rel;
+        }
+        animatePS1Humanoid(rig, 'idle', t, false, lookYaw);
+      }
     }
 
     if (!paused) {

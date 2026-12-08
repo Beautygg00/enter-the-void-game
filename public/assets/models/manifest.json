@@ -2,5 +2,9 @@
   "matteo": {
     "file": "matteo.glb",
     "scale": 1.0
+  },
+  "suv-paron": {
+    "file": "suv-paron.glb",
+    "scale": 1.0
   }
 }

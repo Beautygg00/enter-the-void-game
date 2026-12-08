@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { PS1HumanoidRig } from '../game/characters';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { PS1HumanoidRig, SkinnedBoneEntry, SkinnedRigData } from '../game/characters';
 import { configurePS1Texture, createPS1Material } from './ps1Material';
 
 interface ModelManifest {
@@ -36,7 +37,7 @@ export class ModelRegistry {
     if (!entry || !entry.file) return null;
 
     const existing = this.cache.get(key);
-    if (existing) return existing.clone();
+    if (existing) return SkeletonUtils.clone(existing);
 
     try {
       const gltf = await this.loader.loadAsync(`assets/models/${entry.file}`);
@@ -47,6 +48,9 @@ export class ModelRegistry {
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
+          if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+            mesh.frustumCulled = false;
+          }
           const oldMat = mesh.material as THREE.MeshStandardMaterial;
           const tex = oldMat?.map ?? null;
           if (tex) {
@@ -56,12 +60,13 @@ export class ModelRegistry {
           mesh.material = createPS1Material({
             color: tex ? 0xffffff : (oldMat?.color ?? 0xffffff),
             map: tex,
+            side: oldMat?.side ?? THREE.FrontSide,
           });
         }
       });
 
       this.cache.set(key, root);
-      return root.clone();
+      return SkeletonUtils.clone(root);
     } catch {
       return null;
     }
@@ -71,18 +76,63 @@ export class ModelRegistry {
     const template = this.cache.get(key);
     if (!template) return null;
 
-    const sceneClone = template.clone();
+    const sceneClone = SkeletonUtils.clone(template);
     const materials: THREE.Material[] = [];
+    const bonesByName = new Map<string, THREE.Bone>();
 
     // Clone materials per instance so hitFlash/telegraph emissive doesn't tint siblings
     sceneClone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
+        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+          mesh.frustumCulled = false;
+        }
         const cloned = (mesh.material as THREE.Material).clone();
         mesh.material = cloned;
         materials.push(cloned);
       }
+      if ((obj as THREE.Bone).isBone) {
+        bonesByName.set(obj.name, obj as THREE.Bone);
+      }
     });
+
+    let skinnedRig: SkinnedRigData | undefined;
+    if (bonesByName.size > 0) {
+      sceneClone.updateMatrixWorld(true);
+      const captureBone = (name: string): SkinnedBoneEntry | undefined => {
+        const bone = bonesByName.get(name);
+        if (!bone) return undefined;
+        const parentWorldRestQuat = new THREE.Quaternion();
+        if (bone.parent) {
+          bone.parent.getWorldQuaternion(parentWorldRestQuat);
+        }
+        return {
+          bone,
+          restQuat: bone.quaternion.clone(),
+          parentWorldRestQuat,
+          parentWorldRestQuatInv: parentWorldRestQuat.clone().invert(),
+        };
+      };
+
+      const hips = captureBone('Hips');
+      skinnedRig = {
+        hips,
+        spine: captureBone('Spine'),
+        chest: captureBone('Chest'),
+        neck: captureBone('Neck'),
+        head: captureBone('Head'),
+        upperArmL: captureBone('UpperArm_L'),
+        forearmL: captureBone('Forearm_L'),
+        upperArmR: captureBone('UpperArm_R'),
+        forearmR: captureBone('Forearm_R'),
+        thighL: captureBone('Thigh_L'),
+        shinL: captureBone('Shin_L'),
+        thighR: captureBone('Thigh_R'),
+        shinR: captureBone('Shin_R'),
+        restHipsY: hips ? hips.bone.position.y : 0.86,
+        lookYaw: 0,
+      };
+    }
 
     const head = sceneClone.getObjectByName('Head') ?? new THREE.Group();
     const torso = sceneClone.getObjectByName('Torso') ?? new THREE.Group();
@@ -91,7 +141,7 @@ export class ModelRegistry {
       const found = sceneClone.getObjectByName(nodeName);
       if (found instanceof THREE.Group) return found;
       const pivot = new THREE.Group();
-      if (found) {
+      if (found && !(found as THREE.Bone).isBone) {
         pivot.position.copy(found.position);
         found.position.set(0, 0, 0);
         found.parent?.remove(found);
@@ -118,6 +168,7 @@ export class ModelRegistry {
       leftLeg,
       rightLeg,
       materials,
+      bones: skinnedRig,
     };
   }
 }
