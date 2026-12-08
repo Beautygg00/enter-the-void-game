@@ -334,7 +334,7 @@ export function buildLevel3Capannone(
           speaker: 'MIDORI SOVIETICA',
           color: '#ff66cc',
           voiceId: 'midori_1',
-          text: 'Caschetto, New Rock e Xanax nella nebbia... il Paron tiene il master là dentro nel capannone.',
+          text: 'Caschetto, New Rock e Xanax nella nebbia... il Paron tiene il disco là dentro nel capannone.',
         },
         {
           speaker: 'MIDORI SOVIETICA',
@@ -347,16 +347,18 @@ export function buildLevel3Capannone(
   });
 
   // NPC 2: No Label at synth desk inside warehouse entrance
-  const nlRig = createPS1Humanoid({
-    id: 'nolabel-act3',
-    skinColor: 0xd8b190,
-    shirtColor: 0x16161d,
-    pantsColor: 0x242834,
-    hairColor: 0x251b14,
-    shirtPrint: 'PAE',
-    hairStyle: 'messy',
-    headphones: true,
-  });
+  const nlRig =
+    models.createCharacterRigSync('nolabel') ??
+    createPS1Humanoid({
+      id: 'nolabel-act3',
+      skinColor: 0xd8b190,
+      shirtColor: 0x16161d,
+      pantsColor: 0x242834,
+      hairColor: 0x251b14,
+      shirtPrint: 'PAE',
+      hairStyle: 'messy',
+      headphones: true,
+    });
   nlRig.group.position.set(5.2, 0, 4.5);
   nlRig.group.rotation.y = -0.8;
   const nlTag = makeNameplateSprite('No Label (Carlo)', '#d4af37');
@@ -379,13 +381,13 @@ export function buildLevel3Capannone(
         speaker: 'NO LABEL',
         color: '#d4af37',
         voiceId: 'nolabel_act3_1',
-        text: 'Daghe bocia! El Paron xe là drento col SUV blindato.',
+        text: 'Daghe bocia! Il Paron è là dentro col SUV blindato.',
       },
       {
         speaker: 'NO LABEL',
         color: '#d4af37',
         voiceId: 'nolabel_act3_2',
-        text: 'Manda in corto i scudi col piscio [F] o spara ai fusti d’amianto e riprendemose Enter the Void!',
+        text: 'Manda in corto gli scudi col piscio [F] o spara ai fusti d’amianto e riprendiamoci Enter the Void!',
       },
     ],
   });
@@ -517,13 +519,13 @@ export function buildLevel3Capannone(
         speaker: 'NO LABEL (VIA RADIO)',
         color: '#d4af37',
         voiceId: 'nolabel_act3_1',
-        text: 'Sei nei campi verso el Capannone dell’Amianto! Il Paron ha blindato el SUV con dentro il master di Enter the Void.',
+        text: 'Sei nei campi verso il Capannone dell’Amianto! Il Paron ha blindato il SUV con dentro il disco di Enter the Void.',
       },
       {
         speaker: 'NO LABEL (VIA RADIO)',
         color: '#d4af37',
         voiceId: 'nolabel_act3_2',
-        text: 'Manda in corto i scudi col piscio [F] o fai saltare i fusti d’amianto. Riprendemose el disco!',
+        text: 'Manda in corto gli scudi col piscio [F] o fai saltare i fusti d’amianto. Riprendiamoci il disco!',
       },
     ],
     getObjectives: (s: LevelStats) => {
@@ -532,10 +534,10 @@ export function buildLevel3Capannone(
       return {
         lines: [
           { ok: okBoss, text: okBoss ? 'SUV Blindato distrutto!' : 'Distruggi SUV Blindato (Scudi: Piscio/Fusti)' },
-          { ok: okTape, text: okTape ? 'Master recuperato!' : 'Raccogli il Master di Enter the Void' },
+          { ok: okTape, text: okTape ? 'Disco recuperato!' : 'Raccogli il Disco di Enter the Void' },
         ],
         readyToAdvance: okBoss && okTape,
-        exitHint: okBoss ? '-> RACCOGLI IL MASTER A TERRA!' : 'Piscia [F] o Spara ai Fusti d’Amianto!',
+        exitHint: okBoss ? '-> RACCOGLI IL DISCO A TERRA!' : 'Piscia [F] o Spara ai Fusti d’Amianto!',
       };
     },
     spawnExplosion,

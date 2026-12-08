@@ -124,7 +124,7 @@ export class GameHUD {
           <div class="book-header">
             <div>
               <div style="font-size:11px;color:#e06438;letter-spacing:0.12em">PATRIZIA ARTENGO EDIZIONI // FASCICOLO RISERVATO</div>
-              <div style="font-family:Impact,sans-serif;font-size:1.7rem;color:#fff">LIBRO NERO: IL MASTER DI ENTER THE VOID</div>
+              <div style="font-family:Impact,sans-serif;font-size:1.7rem;color:#fff">LIBRO NERO: IL DISCO ENTER THE VOID</div>
             </div>
             <button class="btn-primary" id="close-book-btn" style="padding:6px 12px;font-size:0.95rem">[TAB] CHIUDI</button>
           </div>
@@ -160,7 +160,7 @@ export class GameHUD {
               <h1 class="boot-title">ENTER THE VOID<br/>CONSELVE BOOTLEG</h1>
             </div>
             <div class="boot-quote">
-              “IL PARON DELL’AMIANTO HA SEQUESTRATO IL MASTER DI ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITI IL DISCO.”
+              “IL PARON DELL’AMIANTO HA SEQUESTRATO IL DISCO ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”
             </div>
             <div class="controls-grid">
               <div><b>WASD</b> — Muovi il bocia</div>
@@ -170,7 +170,7 @@ export class GameHUD {
               <div><b>Q</b> — Bevi Spritz (Turbo + Cura)</div>
               <div><b>F / Click DX</b> — Piscia (Pozze + Corto)</div>
               <div><b>E / TAB</b> — Parla / Libro Nero PAE</div>
-              <div><b>1-4 / R / G</b> — Armi / Ricarica / PS2-HD-PS1</div>
+              <div><b>1-4 / R / G</b> — Armi / Ricarica / PS2-HD</div>
             </div>
             <div class="roadmap-strip">
               <div class="roadmap-item live" data-act="1">01 PIAZZA CONSELVE<br/><b>[CLICCA PER GIOCARE]</b></div>
@@ -319,9 +319,7 @@ export class GameHUD {
   public setGraphicsLabel(mode: GraphicsMode): void {
     const el = this.root.querySelector('#gfx-label');
     if (!el) return;
-    if (mode === 'ps2') el.textContent = '[G] GRAFICA: PS2 (960×540)';
-    else if (mode === 'hd') el.textContent = '[G] GRAFICA: HD (NATIVA)';
-    else el.textContent = '[G] GRAFICA: PS1 (426×240)';
+    el.textContent = mode === 'ps2' ? '[G] GRAFICA: PS2 (960×540)' : '[G] GRAFICA: HD';
   }
 
   public showBook(show: boolean, world?: GameLevel, stats?: LevelStats): void {
@@ -339,7 +337,7 @@ export class GameHUD {
         <div class="book-card"><b>SICKMATTEO665½</b><br/>Bologna-PD. Occhialini ovali, cargo, Salomon. Dice che la sua gentilezza contrasta l’eteropessimismo.</div>
         <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Strategia della Tensione e odio per gli autovelox su Via Roma. Tifa Fleximan.</div>
         <div class="book-card"><b>EL VECIO MARITAN</b><br/>Custode dei campi veneti col bastone contro i cani randagi.</div>
-        <div class="book-card"><b>IL PARON DELL’AMIANTO</b><br/>Tiene sequestrato il master di Enter the Void dentro il SUV Blindato al Capannone Nord.</div>
+        <div class="book-card"><b>IL PARON DELL’AMIANTO</b><br/>Tiene sequestrato il disco Enter the Void dentro il SUV Blindato al Capannone Nord.</div>
       </div>
     `;
   }
@@ -580,7 +578,7 @@ export class GameHUD {
 
     rankEl.textContent = rank;
     statsEl.innerHTML = `
-      <div>Esito operazione</div><b>${reason === 'victory' ? 'MASTER DI ENTER THE VOID LIBERATO!' : `CADUTO ALL’ATTO ${stats.actNumber}`}</b>
+      <div>Esito operazione</div><b>${reason === 'victory' ? 'DISCO ENTER THE VOID LIBERATO!' : `CADUTO ALL’ATTO ${stats.actNumber}`}</b>
       <div>Punteggio Totale (Max ×${stats.maxCombo})</div><b>${player.score} PTS</b>
       <div>Spritz Campari bevuti</div><b>${stats.spritzDrunk}</b>
       <div>Litri pisciati in giro</div><b>${stats.litersPeed.toFixed(1)} L</b>

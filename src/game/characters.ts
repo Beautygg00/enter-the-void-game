@@ -45,8 +45,8 @@ export interface PS1HumanoidConfig {
 
 export interface PS1HumanoidRig {
   group: THREE.Group;
-  head: THREE.Mesh;
-  torso: THREE.Mesh;
+  head: THREE.Object3D;
+  torso: THREE.Object3D;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
   leftLeg: THREE.Group;

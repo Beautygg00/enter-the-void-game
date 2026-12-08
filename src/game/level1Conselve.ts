@@ -1150,7 +1150,7 @@ export function buildLevel1Conselve(
             color: '#d4af37',
             voiceId: bonus ? 'nolabel_act1_2' : undefined,
             text: bonus
-              ? 'Appena sgancio gli strumentali qui trema la Bassa. Intanto bevi, calcia i paroni e spaca tuto. Daghe.'
+              ? 'Appena sgancio le strumentali qui trema la Bassa. Intanto bevi, calcia i paroni e spacca tutto. Daghe.'
               : 'Nessuna autorità eccetto la mamma. Spacca i cartelli sulla Noalese.',
           },
         ];
@@ -1231,21 +1231,21 @@ export function buildLevel1Conselve(
           color: '#e5d4a1',
           voiceId: 'maritan_1',
           portraitUrl: 'assets/textures/faces/maritan.jpg',
-          text: 'Veneto d’acciaio, gente sveglia senza modestia! Tasi bocia, ciapa sto baston che ghe xe i cani, boia zio man!',
+          text: 'Veneto d’acciaio, gente sveglia senza modestia! Taci bocia, prendi sto bastone che ci sono i cani, boia zio man!',
         },
         {
           speaker: 'EL VECIO MARITAN',
           color: '#e5d4a1',
           voiceId: 'maritan_2',
           portraitUrl: 'assets/textures/faces/maritan.jpg',
-          text: 'E se te scappa, pìsciaghe sora al Comune e sui SUV dei paroni. Scrantch!',
+          text: 'E se ti scappa, piscia sopra al Comune e sui SUV dei paroni. Scrantch!',
         },
       ],
     },
   ];
 
   for (const def of npcDefs) {
-    const rig = createPS1Humanoid(def.rigCfg);
+    const rig = models.createCharacterRigSync(def.id) ?? createPS1Humanoid(def.rigCfg);
     rig.group.position.set(def.pos[0], 0, def.pos[1]);
     rig.group.rotation.y = def.ry;
 
@@ -1388,19 +1388,19 @@ export function buildLevel1Conselve(
       speaker: 'NO LABEL (CONSELVE)',
       color: '#d4af37',
       voiceId: 'nolabel_intro_1',
-      text: 'Benvegnùo a Conselve, bocia. Ghe xe un casìn grosso: el Paron dell’Amianto e i sbirri ne gà sequestrà el master originale de Enter the Void. El disco no pol ussir!',
+      text: 'Benvenuto a Conselve, bocia. C’è un casino grosso: il Paron dell’Amianto e gli sbirri ci hanno sequestrato il disco di Enter the Void. Così non può uscire!',
     },
     {
       speaker: 'NO LABEL (CONSELVE)',
       color: '#d4af37',
       voiceId: 'nolabel_intro_2',
-      text: 'Ciapa sto Libro Nero PAE [TAB]. Prima svejate co’ du Spritz, fa’ degrado in piazza — piscia sui 2 Autovelox e stendi i sbirri — poi La Serte te verze el retro del Supermercato!',
+      text: 'Prendi questo Libro Nero PAE [TAB]. Prima svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!',
     },
   ];
 
   return {
     actNumber: 1,
-    title: 'ATTO 01: CONSELVE — ANDEMO A FAR DEGRADO',
+    title: 'ATTO 01: CONSELVE — ANDIAMO A FARE DEGRADO',
     shortTitle: 'ATTO 01: CONSELVE (PD)',
     instrumentalSlot: 'level1',
     scene,

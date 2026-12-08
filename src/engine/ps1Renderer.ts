@@ -168,15 +168,7 @@ export class PS1Renderer {
   public setGraphicsMode(mode: GraphicsMode): GraphicsMode {
     this.mode = mode;
 
-    if (mode === 'ps1') {
-      this.renderWidth = 426;
-      this.renderHeight = 240;
-      this.target.texture.minFilter = THREE.NearestFilter;
-      this.target.texture.magFilter = THREE.NearestFilter;
-      this.postMat.uniforms.uDitherStrength.value = 1.0;
-      this.postMat.uniforms.uQuantSteps.value = 31.0;
-      this.postMat.uniforms.uScanlineStrength.value = 0.04;
-    } else if (mode === 'ps2') {
+    if (mode === 'ps2') {
       this.renderWidth = 960;
       this.renderHeight = 540;
       this.target.texture.minFilter = THREE.NearestFilter;

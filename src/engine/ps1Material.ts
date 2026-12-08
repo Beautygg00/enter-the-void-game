@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type GraphicsMode = 'ps1' | 'ps2' | 'hd';
+export type GraphicsMode = 'ps2' | 'hd';
 
 export interface PS1MaterialOptions {
   color?: THREE.ColorRepresentation;
@@ -27,12 +27,7 @@ let currentMode: GraphicsMode = 'ps2';
 let currentMaxAniso = 8;
 
 function applyTextureFilter(tex: THREE.Texture, mode: GraphicsMode, maxAniso: number): void {
-  if (mode === 'ps1') {
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.anisotropy = 1;
-  } else if (mode === 'ps2') {
+  if (mode === 'ps2') {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.NearestFilter;
     tex.generateMipmaps = true;
@@ -49,7 +44,7 @@ function applyTextureFilter(tex: THREE.Texture, mode: GraphicsMode, maxAniso: nu
 export function setTextureQualityMode(mode: GraphicsMode, maxAnisotropy: number): void {
   currentMode = mode;
   currentMaxAniso = Math.max(1, maxAnisotropy);
-  ps1SnapUniform.value = mode === 'ps1' ? 1.0 : 0.0;
+  ps1SnapUniform.value = 0.0;
   for (const tex of trackedTextures) {
     applyTextureFilter(tex, mode, currentMaxAniso);
   }

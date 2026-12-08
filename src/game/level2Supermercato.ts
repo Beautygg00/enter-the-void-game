@@ -395,7 +395,7 @@ export function buildLevel2Supermercato(
           speaker: 'LA SERTE',
           color: '#ff3b4e',
           voiceId: 'laserte_act2_1',
-          text: 'Bocia, sei dentro al Supermercato Ciano! Ciapa sto Sparachiodi [4] e sfonda le corsie.',
+          text: 'Bocia, sei dentro al Supermercato Ciano! Prendi questo Sparachiodi [4] e sfonda le corsie.',
         },
         {
           speaker: 'LA SERTE',
@@ -505,7 +505,7 @@ export function buildLevel2Supermercato(
         speaker: 'LA SERTE (SUPERMERCATO CIANO)',
         color: '#ff3b4e',
         voiceId: 'laserte_act2_1',
-        text: 'Eccoci dentro al Supermercato Ciano. Ciapa sto Sparachiodi [4] e sfonda le corsie!',
+        text: 'Eccoci dentro al Supermercato Ciano. Prendi questo Sparachiodi [4] e sfonda le corsie!',
       },
       {
         speaker: 'LA SERTE (SUPERMERCATO CIANO)',

@@ -1,1 +1,12 @@
-{}
+{
+  "svejate": "assets/audio/voices/svejate.mp3",
+  "bene_bene": "assets/audio/voices/bene_bene.mp3",
+  "buaaah": "assets/audio/voices/buaaah.mp3",
+  "mckenna": "assets/audio/voices/mckenna.mp3",
+  "naturalmente": "assets/audio/voices/naturalmente.mp3",
+  "ommioddio": "assets/audio/voices/ommioddio.mp3",
+  "ouuuu": "assets/audio/voices/ouuuu.mp3",
+  "ssseh": "assets/audio/voices/ssseh.mp3",
+  "stronkkk": "assets/audio/voices/stronkkk.mp3",
+  "cazzo_fai": "assets/audio/voices/cazzo_fai.mp3"
+}

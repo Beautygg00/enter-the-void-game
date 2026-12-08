@@ -7,6 +7,18 @@ interface InstrumentalManifest {
   [slot: string]: string;
 }
 
+const TRACK_LABELS: Record<string, string> = {
+  'sentirsi-diverso.mp3': 'SENTIRSI DIVERSO',
+  'barbero.mp3': 'BARB-ERO',
+  'texas-holdem.mp3': "TEXAS HOLD'EM",
+  'occhi-marroni.mp3': 'OCCHI MARRONI',
+};
+
+function formatTrackLabel(url: string, fallback: string): string {
+  const filename = url.split('/').pop() ?? fallback;
+  return TRACK_LABELS[filename] ?? filename;
+}
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -18,6 +30,10 @@ export class AudioEngine {
   private voiceManifest: InstrumentalManifest = {};
   private voiceCache = new Map<string, AudioBuffer>();
   private activeVoiceSource: AudioBufferSourceNode | null = null;
+  private activeVoicePriority: 'high' | 'normal' | null = null;
+  private lastSporcaAt = 0;
+  private lastSporcaId = '';
+  private perIdCooldown = new Map<string, number>();
   private muted = false;
 
   // Continuous pee stream synth nodes
@@ -61,9 +77,28 @@ export class AudioEngine {
       const vRes = await fetch('assets/audio/voices/manifest.json');
       if (vRes.ok) {
         this.voiceManifest = (await vRes.json()) as InstrumentalManifest;
+        void Promise.all(Object.keys(this.voiceManifest).map((id) => this.decodeVoice(id)));
       }
     } catch {
       // No voice lines configured yet
+    }
+  }
+
+  private async decodeVoice(voiceId: string): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    const cached = this.voiceCache.get(voiceId);
+    if (cached) return cached;
+    const url = this.voiceManifest[voiceId];
+    if (!url) return null;
+    try {
+      const res = await fetch(url.replace(/^\//, ''));
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const decoded = await this.ctx.decodeAudioData(arr);
+      this.voiceCache.set(voiceId, decoded);
+      return decoded;
+    } catch {
+      return null;
     }
   }
 
@@ -76,34 +111,83 @@ export class AudioEngine {
       }
       this.activeVoiceSource = null;
     }
+    this.activeVoicePriority = null;
   }
 
   public async playVoiceLine(voiceId?: string): Promise<void> {
     this.stopVoiceLine();
     if (!voiceId || !this.ctx || !this.masterGain) return;
-    const url = this.voiceManifest[voiceId];
-    if (!url) return;
+    const decoded = await this.decodeVoice(voiceId);
+    if (!decoded || !this.ctx || !this.masterGain) return;
 
-    try {
-      let decoded = this.voiceCache.get(voiceId);
-      if (!decoded) {
-        const res = await fetch(url.replace(/^\//, ''));
-        if (!res.ok) return;
-        const arr = await res.arrayBuffer();
-        decoded = await this.ctx.decodeAudioData(arr);
-        this.voiceCache.set(voiceId, decoded);
+    const src = this.ctx.createBufferSource();
+    src.buffer = decoded;
+    const g = this.ctx.createGain();
+    g.gain.value = 1.05;
+    src.connect(g);
+    g.connect(this.masterGain);
+    src.onended = () => {
+      if (this.activeVoiceSource === src) {
+        this.activeVoiceSource = null;
+        this.activeVoicePriority = null;
       }
+    };
+    src.start(0);
+    this.activeVoiceSource = src;
+    this.activeVoicePriority = 'high';
+  }
+
+  public playSporca(
+    voiceId: string,
+    opts?: { priority?: 'high' | 'normal'; cooldownMs?: number; perIdCooldownMs?: number; volume?: number }
+  ): void {
+    if (!this.ctx || !this.masterGain || !this.voiceManifest[voiceId]) return;
+    const priority = opts?.priority ?? 'normal';
+    const nowMs = performance.now();
+
+    if (priority === 'normal') {
+      if (this.activeVoiceSource && this.activeVoicePriority === 'high') return;
+      if (nowMs - this.lastSporcaAt < (opts?.cooldownMs ?? 1900)) return;
+      if (opts?.perIdCooldownMs && nowMs - (this.perIdCooldown.get(voiceId) ?? 0) < opts.perIdCooldownMs) {
+        return;
+      }
+    }
+
+    this.lastSporcaAt = nowMs;
+    this.lastSporcaId = voiceId;
+    this.perIdCooldown.set(voiceId, nowMs);
+
+    void this.decodeVoice(voiceId).then((decoded) => {
+      if (!decoded || !this.ctx || !this.masterGain) return;
+      if (priority === 'normal' && this.activeVoiceSource && this.activeVoicePriority === 'high') return;
+      this.stopVoiceLine();
+
       const src = this.ctx.createBufferSource();
       src.buffer = decoded;
       const g = this.ctx.createGain();
-      g.gain.value = 1.05;
+      g.gain.value = (opts?.volume ?? 1.0) * 0.8;
       src.connect(g);
       g.connect(this.masterGain);
+      src.onended = () => {
+        if (this.activeVoiceSource === src) {
+          this.activeVoiceSource = null;
+          this.activeVoicePriority = null;
+        }
+      };
       src.start(0);
       this.activeVoiceSource = src;
-    } catch {
-      // ignore missing/corrupt optional voice clip
-    }
+      this.activeVoicePriority = priority;
+    });
+  }
+
+  public playRandomSporca(
+    ids: string[],
+    opts?: { priority?: 'high' | 'normal'; cooldownMs?: number; volume?: number }
+  ): void {
+    if (ids.length === 0) return;
+    const pool = ids.length > 1 ? ids.filter((id) => id !== this.lastSporcaId) : ids;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    this.playSporca(chosen, opts);
   }
 
   public isMuted(): boolean {
@@ -116,6 +200,10 @@ export class AudioEngine {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
     }
     return this.muted;
+  }
+
+  public getAvailableSlots(): string[] {
+    return Object.keys(this.manifest);
   }
 
   public async loadInstrumentalSlot(slot: string): Promise<string | null> {
@@ -142,7 +230,7 @@ export class AudioEngine {
       src.connect(this.musicFilter);
       src.start(0);
       this.musicSource = src;
-      return url.split('/').pop() ?? slot;
+      return formatTrackLabel(url, slot);
     } catch {
       return null;
     }

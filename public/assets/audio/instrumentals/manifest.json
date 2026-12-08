@@ -1,1 +1,6 @@
-{}
+{
+  "level1": "assets/audio/instrumentals/sentirsi-diverso.mp3",
+  "level2": "assets/audio/instrumentals/barbero.mp3",
+  "level3": "assets/audio/instrumentals/texas-holdem.mp3",
+  "victory": "assets/audio/instrumentals/occhi-marroni.mp3"
+}

@@ -47,11 +47,11 @@ const hud = new GameHUD(hudRoot);
 
 function cycleGraphicsMode(): void {
   const cur = ps1.getGraphicsMode();
-  const next = cur === 'ps2' ? 'hd' : cur === 'hd' ? 'ps1' : 'ps2';
+  const next = cur === 'ps2' ? 'hd' : 'ps2';
   ps1.setGraphicsMode(next);
   hud.setGraphicsLabel(next);
   audio.playBlip(620);
-  hud.pushToast(`GRAFICA: ${next === 'ps2' ? 'PS2 960×540' : next === 'hd' ? 'HD NATIVA' : 'PS1 426×240'}`);
+  hud.pushToast(`GRAFICA: ${next === 'ps2' ? 'PS2 960×540' : 'HD'}`);
 }
 
 const mobile = new MobileControls(hudRoot, {
@@ -125,7 +125,9 @@ const playerPos = new THREE.Vector3(0, 1.68, 0);
 const keys = new Set<string>();
 let mouseRightDown = false;
 let pointerLocked = false;
+let currentTrackSlot = 'level1';
 let dialogueQueue: DialogueLine[] = [];
+let bossIntroPlayed = false;
 
 const player: PlayerState = {
   hp: 100,
@@ -234,6 +236,7 @@ function advanceDialogue(): void {
 async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
   transitioning = false;
   bookOpen = false;
+  bossIntroPlayed = false;
   hud.showBook(false);
   audio.stopPeeLoop();
   audio.stopVoiceLine();
@@ -269,12 +272,14 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
         player.shotgunAmmo += 12;
         selectWeapon('shotgun');
         hud.pushToast('+12 CARTUCCE SPARACHIODI [4]');
+        audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
       }
     );
   } else {
     world = buildLevel3Capannone(models, () => {
       xeroxBurst = 1.0;
       hud.triggerFlash('MIDORI SOVIETICA', 260);
+      audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
     });
   }
 
@@ -292,6 +297,7 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
   }
   viewModel.setWeapon(player.activeWeapon);
 
+  currentTrackSlot = world.instrumentalSlot;
   const trackLoaded = await audio.loadInstrumentalSlot(world.instrumentalSlot);
   hud.setTrackName(trackLoaded);
 
@@ -308,6 +314,7 @@ async function triggerActTransition(nextAct: 2 | 3): Promise<void> {
     nextAct === 2 ? 'MANHUNT 2 — CARRELLI, GUARDIE E SPARACHIODI' : 'SIAMO IN FALLOUT — LIBERA ENTER THE VOID';
   hud.showIntermission(title, sub);
   await loadAct(nextAct, true);
+  audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
   window.setTimeout(() => {
     hud.hideIntermission();
     running = true;
@@ -331,12 +338,49 @@ function randomFlash(): string {
   return FLASH_WORDS[Math.floor(Math.random() * FLASH_WORDS.length)];
 }
 
+function triggerPlayerDeath(): void {
+  if (gameOver) return;
+  gameOver = true;
+  running = false;
+  audio.stopPeeLoop();
+  audio.playSporca('svejate', { priority: 'high', volume: 1.15 });
+  if (document.pointerLockElement) document.exitPointerLock();
+  hud.showEndScreen(player, stats, 'dead');
+}
+
+function damagePlayer(amount: number, hurtAmount = 0.8): void {
+  player.hp = Math.max(0, player.hp - amount);
+  hurtBurst = Math.max(hurtBurst, hurtAmount);
+  audio.playHurt();
+  if (player.hp <= 0) {
+    triggerPlayerDeath();
+  } else if (Math.random() < 0.45) {
+    audio.playSporca('cazzo_fai', {
+      priority: 'normal',
+      cooldownMs: 2600,
+      perIdCooldownMs: 5500,
+      volume: 0.95,
+    });
+  }
+}
+
 function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: string): void {
   en.state = 'dead';
   stats.enemiesDown++;
   audio.playKillFlash();
   xeroxBurst = 0.85;
   awardCombo(points, label, flashWord, true);
+  if (flashWord === 'NATURALMENTE') {
+    audio.playSporca('naturalmente', { priority: 'normal', cooldownMs: 1800, volume: 1.0 });
+  } else if (player.combo >= 3) {
+    audio.playRandomSporca(['naturalmente', 'ouuuu'], { priority: 'normal', cooldownMs: 1900, volume: 1.0 });
+  } else {
+    audio.playRandomSporca(['naturalmente', 'ssseh', 'ouuuu'], {
+      priority: 'normal',
+      cooldownMs: 2100,
+      volume: 0.98,
+    });
+  }
   const dropKind =
     player.hasShotgun && Math.random() < 0.35
       ? 'shotgun_ammo'
@@ -358,6 +402,7 @@ function damageBoss(dmg: number, now: number, ignoreShield = false): void {
     boss.mesh.visible = false;
     stats.bossDefeated = true;
     audio.playExplosion();
+    audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
     xeroxBurst = 1.0;
     world.spawnExplosion(boss.position, 0xff5500);
     world.spawnExplosion(boss.position.clone().add(new THREE.Vector3(1.5, 1, 0)), 0xffee33);
@@ -415,6 +460,7 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
     dp.mesh.visible = false;
     stats.barrelsExploded++;
     audio.playExplosion();
+    audio.playSporca('buaaah', { priority: 'high', volume: 1.05 });
     xeroxBurst = 0.9;
     world.spawnExplosion(dp.position, 0xff6600);
     awardCombo(dp.points, dp.label, dp.flashWord, true);
@@ -433,6 +479,7 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
           world.boss.state = 'staggered';
           world.boss.shieldDownUntil = now + 5.5;
           audio.playBossShieldDown();
+          audio.playSporca('buaaah', { priority: 'high', volume: 1.05 });
           hud.triggerFlash('SCUDI IN CORTO', 260);
         }
       }
@@ -452,6 +499,7 @@ function drinkSpritz(freeOnTable = false): void {
   player.hp = Math.min(player.maxHp, player.hp + 25);
   stats.spritzDrunk++;
   audio.playSpritzDrink();
+  audio.playSporca('mckenna', { priority: 'normal', cooldownMs: 1200, volume: 1.0 });
   viewModel.triggerDrink();
   awardCombo(60, 'SPRITZ TURBO', stats.spritzDrunk === 1 ? 'ENTER THE VOID' : 'DAGHE');
 }
@@ -602,7 +650,12 @@ function performKick(now: number): void {
     hitSomething = true;
   }
 
-  if (hitSomething) hitstopTimer = 0.028;
+  if (hitSomething) {
+    hitstopTimer = 0.028;
+    if (Math.random() < 0.45) {
+      audio.playRandomSporca(['ssseh', 'ouuuu'], { priority: 'normal', cooldownMs: 2200, volume: 0.95 });
+    }
+  }
 }
 
 function fireOrSwing(now: number): void {
@@ -880,6 +933,15 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') {
     const muted = audio.toggleMute();
     hud.pushToast(muted ? 'AUDIO MUTATO' : 'AUDIO ATTIVO');
+  } else if (e.code === 'KeyN') {
+    const order = ['level1', 'level2', 'level3', 'victory'];
+    const curIdx = order.indexOf(currentTrackSlot);
+    const nextSlot = order[(curIdx + 1) % order.length];
+    currentTrackSlot = nextSlot;
+    void audio.loadInstrumentalSlot(nextSlot).then((label) => {
+      hud.setTrackName(label);
+      if (label) hud.pushToast(`♫ ${label}`);
+    });
   } else if (e.code === 'Space') {
     e.preventDefault();
     fireOrSwing(stats.timeSeconds);
@@ -1037,10 +1099,29 @@ function loop(nowMs: number): void {
     if (wantPee) {
       audio.updatePeeLoop(peeEvents.hittingMetal);
       if (peeEvents.hittingMetal && Math.random() < 0.25) audio.playZap();
+      for (const npc of world.npcs) {
+        const dx = npc.position.x - playerPos.x;
+        const dz = npc.position.z - playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.01 && dist < 3.2) {
+          const toNpcX = dx / dist;
+          const toNpcZ = dz / dist;
+          if (camDir.x * toNpcX + camDir.z * toNpcZ > 0.45) {
+            audio.playSporca('cazzo_fai', {
+              priority: 'normal',
+              cooldownMs: 2400,
+              perIdCooldownMs: 5500,
+              volume: 1.0,
+            });
+            break;
+          }
+        }
+      }
     }
 
     if (peeEvents.bossShieldBroken) {
       audio.playBossShieldDown();
+      audio.playSporca('buaaah', { priority: 'high', volume: 1.05 });
       xeroxBurst = 0.85;
       awardCombo(400, 'SCUDI BOSS IN CORTO!', 'SCUDI IN CORTO', true);
     }
@@ -1048,6 +1129,10 @@ function loop(nowMs: number): void {
     for (const av of peeEvents.autoveloxDestroyed) {
       stats.autoveloxFried++;
       audio.playExplosion();
+      audio.playSporca(stats.autoveloxFried % 2 === 1 ? 'ommioddio' : 'naturalmente', {
+        priority: 'high',
+        volume: 1.0,
+      });
       xeroxBurst = 1.0;
       world.spawnExplosion(av.position);
       awardCombo(500, `${av.name.toUpperCase()} FRITTO`, world.actNumber === 2 ? 'FIKA' : 'FLEXIMAN', true);
@@ -1100,6 +1185,7 @@ function loop(nowMs: number): void {
         if (en.position.distanceTo(dp.position) < 1.55) {
           en.hp -= 85;
           audio.playCartCrash();
+          audio.playSporca('buaaah', { priority: 'high', volume: 1.0 });
           if (en.hp <= 0) killEnemy(en, 'CARRELLO IN FACCIA', 240, 'BOIA ZIO MAN');
         }
       }
@@ -1156,7 +1242,9 @@ function loop(nowMs: number): void {
         running = false;
         audio.stopPeeLoop();
         audio.playExplosion();
+        audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
         if (document.pointerLockElement) document.exitPointerLock();
+        void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
         hud.showEndScreen(player, stats, 'victory');
       }
     }
@@ -1194,17 +1282,8 @@ function loop(nowMs: number): void {
           const dx = pr.pos.x - playerPos.x;
           const dz = pr.pos.z - playerPos.z;
           if (dx * dx + dz * dz < 0.65 * 0.65 && Math.abs(pr.pos.y - 1.2) < 1.0) {
-            player.hp = Math.max(0, player.hp - pr.dmg);
-            hurtBurst = 0.8;
-            audio.playHurt();
+            damagePlayer(pr.dmg, 0.8);
             remove = true;
-            if (player.hp <= 0 && !gameOver) {
-              gameOver = true;
-              running = false;
-              audio.stopPeeLoop();
-              if (document.pointerLockElement) document.exitPointerLock();
-              hud.showEndScreen(player, stats, 'dead');
-            }
           }
         }
         if (remove) {
@@ -1225,6 +1304,10 @@ function loop(nowMs: number): void {
             boss.shield = boss.maxShield;
           }
         } else if (dist < 32) {
+          if (!bossIntroPlayed) {
+            bossIntroPlayed = true;
+            audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
+          }
           if (boss.chargeTimer > 0) {
             boss.chargeTimer -= dt;
             boss.position.addScaledVector(boss.chargeDir, 11.5 * dt);
@@ -1232,9 +1315,7 @@ function loop(nowMs: number): void {
             boss.mesh.position.set(boss.position.x, 0, boss.position.z);
             if (dist < boss.radius + 1.0 && t >= boss.attackCooldown) {
               boss.attackCooldown = t + 1.1;
-              player.hp = Math.max(0, player.hp - 14);
-              hurtBurst = 0.9;
-              audio.playHurt();
+              damagePlayer(14, 0.9);
             }
           } else {
             if (dist > 0.1) {
@@ -1289,6 +1370,12 @@ function loop(nowMs: number): void {
           en.stunnedUntil = t + 3.0;
           stats.slipsCaused++;
           audio.playSlip();
+          audio.playSporca('ommioddio', {
+            priority: 'normal',
+            cooldownMs: 2200,
+            perIdCooldownMs: 4000,
+            volume: 1.0,
+          });
           awardCombo(100, 'SCIVOLONE SUL PISCIO', 'SCRANTCH', false);
         }
 
@@ -1363,16 +1450,7 @@ function loop(nowMs: number): void {
           } else if (dist <= 2.1 && t >= en.attackCooldown) {
             en.attackCooldown = t + 1.25;
             const dmg = en.kind === 'cane' ? 6 : 9;
-            player.hp = Math.max(0, player.hp - dmg);
-            hurtBurst = 0.8;
-            audio.playHurt();
-            if (player.hp <= 0 && !gameOver) {
-              gameOver = true;
-              running = false;
-              audio.stopPeeLoop();
-              if (document.pointerLockElement) document.exitPointerLock();
-              hud.showEndScreen(player, stats, 'dead');
-            }
+            damagePlayer(dmg, 0.8);
           }
         } else {
           en.patrolAngle += dt * 0.6;
