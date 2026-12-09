@@ -3,8 +3,48 @@
     "file": "matteo.glb",
     "scale": 1.1
   },
+  "nolabel": {
+    "file": "nolabel.glb",
+    "scale": 1.16
+  },
+  "midori": {
+    "file": "midori.glb",
+    "scale": 0.96
+  },
   "suv-paron": {
     "file": "suv-paron.glb",
+    "scale": 1.0
+  },
+  "car-01": {
+    "file": "cars/car-01.glb",
+    "scale": 1.0
+  },
+  "car-02": {
+    "file": "cars/car-02.glb",
+    "scale": 1.0
+  },
+  "car-03": {
+    "file": "cars/car-03.glb",
+    "scale": 1.0
+  },
+  "car-04": {
+    "file": "cars/car-04.glb",
+    "scale": 1.0
+  },
+  "car-05": {
+    "file": "cars/car-05.glb",
+    "scale": 1.0
+  },
+  "car-06": {
+    "file": "cars/car-06.glb",
+    "scale": 1.0
+  },
+  "car-07": {
+    "file": "cars/car-07.glb",
+    "scale": 1.0
+  },
+  "car-08": {
+    "file": "cars/car-08.glb",
     "scale": 1.0
   }
 }

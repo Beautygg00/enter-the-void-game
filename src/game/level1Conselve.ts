@@ -111,120 +111,30 @@ function makeAwningTexture(): THREE.Texture {
   }, 4, 1);
 }
 
-function makeRedCoupe(models: ModelRegistry): THREE.Group {
+function makeParkedCar(
+  models: ModelRegistry,
+  modelKey: string,
+  withAlarm: boolean
+): { group: THREE.Group; alarmLight?: THREE.PointLight } {
   const g = new THREE.Group();
-  const bodyMat = createPS1Material({ color: 0xc81c24 });
-  const glassMat = createPS1Material({ color: 0x1a2634 });
-  const wheelMat = createPS1Material({ color: 0x18181c });
-  const tailMat = createPS1Material({ color: 0xff2200, emissive: 0xff1100, unlit: true });
-
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 4.4), bodyMat);
-  chassis.position.y = 0.55;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.55, 2.0), glassMat);
-  cabin.position.set(0, 1.12, -0.2);
-  g.add(chassis, cabin);
-
-  for (const [wx, wz] of [
-    [-1.0, 1.35],
-    [1.0, 1.35],
-    [-1.0, -1.35],
-    [1.0, -1.35],
-  ]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 8), wheelMat);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(wx, 0.34, wz);
-    g.add(w);
-  }
-  const tl1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.08), tailMat);
-  tl1.position.set(-0.68, 0.62, -2.21);
-  const tl2 = tl1.clone();
-  tl2.position.x = 0.68;
-  g.add(tl1, tl2);
-
-  // Glowing front headlights + fog beam cones
-  const headMat = createPS1Material({ color: 0xffffcc, unlit: true });
-  const coneMat = createPS1Material({
-    color: 0xffe8aa,
-    transparent: true,
-    opacity: 0.14,
-    unlit: true,
-    side: THREE.DoubleSide,
-    snap: false,
-  });
-  for (const hx of [-0.68, 0.68]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), headMat);
-    hl.position.set(hx, 0.6, 2.21);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.5, 8, 1, true), coneMat);
-    beam.rotation.x = -Math.PI / 2;
-    beam.position.set(hx, 0.55, 4.9);
-    g.add(hl, beam);
-  }
   const shadow = makeBlobShadow(2.4);
   shadow.scale.set(1, 1.8, 1);
   g.add(shadow);
 
-  models.tryGetModel('red-coupe').then((custom) => {
-    if (custom) {
-      g.clear();
-      g.add(custom);
-    }
-  });
-  return g;
-}
-
-function makeSuvParon(models: ModelRegistry): { group: THREE.Group; alarmLight: THREE.PointLight } {
-  const g = new THREE.Group();
-  const bodyMat = createPS1Material({ color: 0x20242c });
-  const glassMat = createPS1Material({ color: 0x3b5368 });
-  const wheelMat = createPS1Material({ color: 0x16161a });
-
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.85, 4.7), bodyMat);
-  lower.position.y = 0.72;
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.75, 2.8), glassMat);
-  upper.position.set(0, 1.48, -0.25);
-  g.add(lower, upper);
-
-  for (const [wx, wz] of [
-    [-1.08, 1.45],
-    [1.08, 1.45],
-    [-1.08, -1.45],
-    [1.08, -1.45],
-  ]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 8), wheelMat);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(wx, 0.42, wz);
-    g.add(w);
+  let alarmLight: THREE.PointLight | undefined;
+  if (withAlarm) {
+    alarmLight = new THREE.PointLight(0xff4400, 0, 14, 1.2);
+    alarmLight.position.set(0, 2.0, 0);
+    g.add(alarmLight);
   }
 
-  const alarmLight = new THREE.PointLight(0xff4400, 0, 14, 1.2);
-  alarmLight.position.set(0, 2.2, 0);
-  g.add(alarmLight);
-
-  const headMat = createPS1Material({ color: 0xfff4cc, unlit: true });
-  const coneMat = createPS1Material({
-    color: 0xeef8ff,
-    transparent: true,
-    opacity: 0.13,
-    unlit: true,
-    side: THREE.DoubleSide,
-    snap: false,
-  });
-  for (const hx of [-0.75, 0.75]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.08), headMat);
-    hl.position.set(hx, 0.8, 2.36);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.2, 5.5, 8, 1, true), coneMat);
-    beam.rotation.x = -Math.PI / 2;
-    beam.position.set(hx, 0.72, 5.1);
-    g.add(hl, beam);
-  }
-  const shadow = makeBlobShadow(2.6);
-  shadow.scale.set(1, 1.9, 1);
-  g.add(shadow);
-
-  models.tryGetModel('suv-paron').then((custom) => {
+  models.tryGetModel(modelKey).then((custom) => {
     if (custom) {
       g.clear();
-      g.add(custom, alarmLight);
+      g.add(custom, shadow);
+      if (alarmLight) {
+        g.add(alarmLight);
+      }
     }
   });
   return { group: g, alarmLight };
@@ -853,20 +763,7 @@ export function buildLevel1Conselve(
     });
   });
 
-  // Red Coupé (Ken Park / La Serte) + No Label Synth Rig
-  const coupe = makeRedCoupe(models);
-  coupe.position.set(-36, 0, -18);
-  coupe.rotation.y = 0.25;
-  scene.add(coupe);
-  colliders.push({
-    id: 'red-coupe',
-    minX: -38.4,
-    maxX: -33.6,
-    minZ: -20.5,
-    maxZ: -15.5,
-    maxY: 1.5,
-  });
-
+  // No Label Synth Rig
   const synthGroup = new THREE.Group();
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.7), createPS1Material({ color: 0x353942 }));
   desk.position.y = 0.42;
@@ -887,50 +784,71 @@ export function buildLevel1Conselve(
     }
   });
 
-  // 2 SUVs del Piccolo Imprenditore (pee targets + shootable alarm destructibles!)
-  const suvCoords: [number, number, number][] = [
-    [10, -25, 0.1],
-    [13, 24, -0.35],
+  // 10 Varied Parked Civilian PS2 Cars around Piazza Conselve (3 interactive with pee + alarm)
+  const parkedCarDefs: { key: string; x: number; z: number; ry: number; withAlarm?: boolean }[] = [
+    { key: 'car-01', x: -36, z: -18, ry: 0.25, withAlarm: true },
+    { key: 'car-02', x: 8.5, z: -28.5, ry: 0.1, withAlarm: true },
+    { key: 'car-06', x: 10.5, z: 31.0, ry: -0.2, withAlarm: true },
+    { key: 'car-05', x: -30.5, z: -14.5, ry: Math.PI / 2 },
+    { key: 'car-07', x: -7.5, z: -34.5, ry: 0.05 },
+    { key: 'car-03', x: 26, z: -36.5, ry: Math.PI / 2 - 0.1 },
+    { key: 'car-04', x: 32.5, z: 6.5, ry: 0.08 },
+    { key: 'car-08', x: -32.5, z: 17.0, ry: Math.PI / 2 - 0.08 },
+    { key: 'car-05', x: -10.5, z: 34.5, ry: Math.PI / 2 + 0.06 },
+    { key: 'car-02', x: -5.5, z: 12.5, ry: -0.12 },
   ];
-  suvCoords.forEach(([sx, sz, ry], idx) => {
-    const { group: suv, alarmLight } = makeSuvParon(models);
-    suv.position.set(sx, 0, sz);
-    suv.rotation.y = ry;
-    scene.add(suv);
-    const suvBox: ColliderBox = {
-      id: `suv-${idx}`,
-      minX: sx - 1.5,
-      maxX: sx + 1.5,
-      minZ: sz - 2.3,
-      maxZ: sz + 2.3,
-      maxY: 1.8,
+
+  parkedCarDefs.forEach((cd, idx) => {
+    const withAlarm = Boolean(cd.withAlarm);
+    const { group: car, alarmLight } = makeParkedCar(models, cd.key, withAlarm);
+    car.position.set(cd.x, 0, cd.z);
+    car.rotation.y = cd.ry;
+    scene.add(car);
+
+    const hw = 1.05;
+    const hl = 2.35;
+    const c = Math.abs(Math.cos(cd.ry));
+    const s = Math.abs(Math.sin(cd.ry));
+    const ex = c * hw + s * hl;
+    const ez = s * hw + c * hl;
+
+    const carBox: ColliderBox = {
+      id: `car-${idx}`,
+      minX: cd.x - ex,
+      maxX: cd.x + ex,
+      minZ: cd.z - ez,
+      maxZ: cd.z + ez,
+      maxY: 1.65,
     };
-    colliders.push(suvBox);
-    taggedTargets.push({
-      id: `suv-target-${idx}`,
-      label: 'SUV DEL PARON',
-      flashWord: 'MANHUNT 2',
-      points: 120,
-      bounds: suvBox,
-      lastRewardAt: -99,
-      rewardedCount: 0,
-      isSuv: true,
-    });
-    destructibles.push({
-      id: `suv-alarm-${idx}`,
-      kind: 'suv_glass',
-      label: 'ALLARME SUV PARON',
-      points: 200,
-      flashWord: 'BOIA ZIO MAN',
-      position: new THREE.Vector3(sx, 0, sz),
-      radius: 2.4,
-      height: 1.8,
-      mesh: suv,
-      destroyed: false,
-      alarmTriggered: false,
-      alarmUntil: 0,
-      alarmLight,
-    });
+    colliders.push(carBox);
+
+    if (withAlarm) {
+      taggedTargets.push({
+        id: `car-target-${idx}`,
+        label: 'AUTO PARCHEGGIATA',
+        flashWord: 'MANHUNT 2',
+        points: 120,
+        bounds: carBox,
+        lastRewardAt: -99,
+        rewardedCount: 0,
+        isSuv: true,
+      });
+      destructibles.push({
+        id: `car-alarm-${idx}`,
+        kind: 'suv_glass',
+        label: 'ALLARME MACCHINA',
+        points: 200,
+        flashWord: 'BOIA ZIO MAN',
+        position: new THREE.Vector3(cd.x, 0, cd.z),
+        radius: 2.3,
+        height: 1.6,
+        mesh: car,
+        destroyed: false,
+        alarmTriggered: false,
+        alarmUntil: 0,
+        alarmLight,
+      });
+    }
   });
 
   // 2 Orange Autovelox boxes along Via Roma with glowing orange objective beacons
@@ -1117,7 +1035,7 @@ export function buildLevel1Conselve(
     },
     {
       id: 'nolabel',
-      name: 'No Label (Carlo)',
+      name: 'No Label',
       roleTag: 'PAE / CYBERPADANIA',
       color: '#d4af37',
       pos: [-21, -10],

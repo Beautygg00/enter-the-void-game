@@ -127,6 +127,7 @@ let mouseRightDown = false;
 let pointerLocked = false;
 let currentTrackSlot = 'level1';
 let dialogueQueue: DialogueLine[] = [];
+let pendingActTransition: (2 | 3) | null = null;
 let bossIntroPlayed = false;
 
 const player: PlayerState = {
@@ -230,11 +231,18 @@ function advanceDialogue(): void {
     void audio.playVoiceLine(next.voiceId);
   } else {
     audio.stopVoiceLine();
+    if (pendingActTransition && !transitioning && !gameOver) {
+      const targetAct = pendingActTransition;
+      pendingActTransition = null;
+      transitioning = true;
+      void triggerActTransition(targetAct);
+    }
   }
 }
 
 async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
   transitioning = false;
+  pendingActTransition = null;
   bookOpen = false;
   bossIntroPlayed = false;
   hud.showBook(false);
@@ -253,8 +261,7 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
       () => stats,
       () => {
         if (!transitioning && !gameOver) {
-          transitioning = true;
-          window.setTimeout(() => void triggerActTransition(2), 1800);
+          pendingActTransition = 2;
         }
       },
       (ammoGift, spritzGift) => {
@@ -1271,7 +1278,13 @@ function loop(nowMs: number): void {
           while (rel < -Math.PI) rel += Math.PI * 2;
           lookYaw = rel;
         }
-        animatePS1Humanoid(rig, 'idle', t, false, lookYaw);
+        const npcAnimMode =
+          npc.id === 'nolabel-act3'
+            ? 'dj'
+            : npc.id === 'nolabel'
+              ? 'idle_cool'
+              : 'idle';
+        animatePS1Humanoid(rig, npcAnimMode, t, false, lookYaw);
       }
     }
 
@@ -1314,7 +1327,7 @@ function loop(nowMs: number): void {
             boss.state = 'active';
             boss.shield = boss.maxShield;
           }
-        } else if (dist < 32) {
+        } else if (bossIntroPlayed || (playerPos.z < 4.5 && dist < 30)) {
           if (!bossIntroPlayed) {
             bossIntroPlayed = true;
             audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });

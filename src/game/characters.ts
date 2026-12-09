@@ -65,6 +65,9 @@ export interface SkinnedRigData {
   thighR?: SkinnedBoneEntry;
   shinR?: SkinnedBoneEntry;
   restHipsY: number;
+  restHipsPos: THREE.Vector3;
+  hipsUpVec: THREE.Vector3;
+  armsAlreadyRelaxed: boolean;
   lookYaw: number;
 }
 
@@ -863,10 +866,26 @@ function poseBoneCharSpace(
   entry.bone.quaternion.copy(_tmpQuatParent).multiply(entry.restQuat);
 }
 
+export type PS1AnimMode =
+  | 'idle'
+  | 'idle_cool'
+  | 'dj'
+  | 'walk'
+  | 'attack'
+  | 'telegraph'
+  | 'stunned'
+  | 'slipped'
+  | 'dead';
+
+function setHipsOffsetY(bones: SkinnedRigData, dy: number): void {
+  if (!bones.hips) return;
+  bones.hips.bone.position.copy(bones.restHipsPos).addScaledVector(bones.hipsUpVec, dy);
+}
+
 function animateSkinnedHumanoid(
   rig: PS1HumanoidRig,
   bones: SkinnedRigData,
-  mode: 'idle' | 'walk' | 'attack' | 'telegraph' | 'stunned' | 'slipped' | 'dead',
+  mode: PS1AnimMode,
   t: number,
   lookTargetYaw?: number
 ): void {
@@ -912,7 +931,7 @@ function animateSkinnedHumanoid(
 
   if (mode === 'stunned') {
     const wobble = Math.sin(t * 14) * 0.3;
-    if (bones.hips) bones.hips.bone.position.y = bones.restHipsY;
+    setHipsOffsetY(bones, 0);
     poseBoneCharSpace(bones.hips, 0, 0, 0);
     poseBoneCharSpace(bones.spine, 0, 0, wobble * 0.2);
     poseBoneCharSpace(bones.chest, 0.06, 0, wobble * 0.35);
@@ -929,7 +948,7 @@ function animateSkinnedHumanoid(
   }
 
   if (mode === 'telegraph') {
-    if (bones.hips) bones.hips.bone.position.y = bones.restHipsY;
+    setHipsOffsetY(bones, 0);
     poseBoneCharSpace(bones.hips, 0, -0.18, 0);
     poseBoneCharSpace(bones.spine, 0.04, 0, 0);
     poseBoneCharSpace(bones.chest, -0.06, -0.15, 0);
@@ -948,7 +967,7 @@ function animateSkinnedHumanoid(
   if (mode === 'walk') {
     const phase = t * 8.5;
     const s = Math.sin(phase);
-    if (bones.hips) bones.hips.bone.position.y = bones.restHipsY + Math.abs(s) * 0.03;
+    setHipsOffsetY(bones, Math.abs(s) * 0.03);
     poseBoneCharSpace(bones.hips, 0.03, -s * 0.06, 0);
     poseBoneCharSpace(bones.spine, 0.03, s * 0.04, 0);
     poseBoneCharSpace(bones.chest, 0.04, s * 0.09, 0);
@@ -969,7 +988,7 @@ function animateSkinnedHumanoid(
 
   if (mode === 'attack') {
     const swing = Math.sin(t * 18) * 0.3;
-    if (bones.hips) bones.hips.bone.position.y = bones.restHipsY;
+    setHipsOffsetY(bones, 0);
     poseBoneCharSpace(bones.hips, 0.05, 0.15, 0);
     poseBoneCharSpace(bones.spine, 0.06, 0.1, 0);
     poseBoneCharSpace(bones.chest, 0.08, 0.18, 0);
@@ -985,23 +1004,95 @@ function animateSkinnedHumanoid(
     return;
   }
 
+  if (mode === 'dj') {
+    // Performing behind the twin-turntable DJ console: rhythmic nod, scratching L, mixer/fader R
+    const beat = Math.sin(t * 6.5);
+    const halfBeat = Math.sin(t * 3.25);
+    const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.58, 0.58);
+    bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
+
+    if (bones.hips) {
+      setHipsOffsetY(bones, -0.02 + Math.abs(beat) * 0.018);
+    }
+    poseBoneCharSpace(bones.hips, 0.03, -halfBeat * 0.05, halfBeat * 0.035);
+    poseBoneCharSpace(bones.spine, 0.12, halfBeat * 0.03, -halfBeat * 0.02);
+    poseBoneCharSpace(bones.chest, 0.14 + beat * 0.04, bones.lookYaw * 0.25 + halfBeat * 0.05, 0);
+    poseBoneCharSpace(bones.neck, -0.05, bones.lookYaw * 0.22, 0);
+    poseBoneCharSpace(
+      bones.head,
+      0.06 + beat * 0.09,
+      bones.lookYaw * 0.53 + halfBeat * 0.07,
+      halfBeat * 0.04
+    );
+
+    poseBoneCharSpace(bones.upperArmL, -0.72 + Math.sin(t * 9.5) * 0.08, 0.14, -0.34);
+    poseBoneCharSpace(bones.forearmL, -0.58 + Math.sin(t * 13.0) * 0.12, 0.16, -0.06);
+    poseBoneCharSpace(bones.upperArmR, -0.68 - beat * 0.09, -0.18, 0.34);
+    poseBoneCharSpace(bones.forearmR, -0.64 + Math.cos(t * 6.5) * 0.11, -0.22, 0.06);
+
+    poseBoneCharSpace(bones.thighL, -0.08, 0.06, -0.06);
+    poseBoneCharSpace(bones.shinL, 0.14, 0, 0);
+    poseBoneCharSpace(bones.thighR, 0.04, -0.06, 0.06);
+    poseBoneCharSpace(bones.shinR, 0.08, 0, 0);
+    return;
+  }
+
+  if (mode === 'idle_cool') {
+    // Relaxed contrapposto stance: weight on right hip, arms dropped naturally, casual groove & head nod
+    const breath = Math.sin(t * 2.1);
+    const beat = Math.sin(t * 6.2);
+    const sway = Math.sin(t * 1.15);
+    const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.62, 0.62);
+    bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
+
+    setHipsOffsetY(bones, -0.014 + breath * 0.008);
+    poseBoneCharSpace(bones.hips, 0.02, -0.09 + sway * 0.02, 0.045 + sway * 0.012);
+    poseBoneCharSpace(bones.spine, 0.03 + breath * 0.01, 0.04, -0.025);
+    poseBoneCharSpace(bones.chest, 0.02 + beat * 0.02, 0.08 + bones.lookYaw * 0.25, -0.02);
+    poseBoneCharSpace(bones.neck, -0.02, bones.lookYaw * 0.24, 0.015);
+    poseBoneCharSpace(
+      bones.head,
+      -0.02 + beat * 0.042,
+      bones.lookYaw * 0.52 + Math.sin(t * 0.95) * 0.06,
+      0.035
+    );
+
+    poseBoneCharSpace(bones.upperArmL, 0.14 + beat * 0.025, 0.08, -0.46 - breath * 0.01);
+    poseBoneCharSpace(bones.forearmL, -0.34 + breath * 0.03, 0, 0.12);
+    poseBoneCharSpace(bones.upperArmR, -0.18 + Math.sin(t * 3.1) * 0.045, -0.12, 0.44 + breath * 0.01);
+    poseBoneCharSpace(bones.forearmR, -0.68 + beat * 0.055, -0.18, -0.10);
+
+    poseBoneCharSpace(bones.thighL, -0.14, 0.08, -0.04);
+    poseBoneCharSpace(bones.shinL, 0.22, 0, 0);
+    poseBoneCharSpace(bones.thighR, 0.06, -0.06, 0.04);
+    poseBoneCharSpace(bones.shinR, 0.04, 0, 0);
+    return;
+  }
+
   // Idle: natural relaxed stance out of A-pose, subtle breathing, sway & head-look toward player
   const breath = Math.sin(t * 2.1);
   const sway = Math.sin(t * 1.05);
   const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.62, 0.62);
   bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
 
-  if (bones.hips) bones.hips.bone.position.y = bones.restHipsY + breath * 0.008;
+  setHipsOffsetY(bones, breath * 0.008);
   poseBoneCharSpace(bones.hips, 0, 0, sway * 0.01);
   poseBoneCharSpace(bones.spine, breath * 0.012, 0, sway * 0.012);
   poseBoneCharSpace(bones.chest, breath * 0.025, bones.lookYaw * 0.22, sway * 0.022);
   poseBoneCharSpace(bones.neck, -breath * 0.015, bones.lookYaw * 0.25, 0);
   poseBoneCharSpace(bones.head, -breath * 0.015 + Math.sin(t * 1.4) * 0.02, bones.lookYaw * 0.53 + Math.sin(t * 0.9) * 0.05, 0);
 
-  poseBoneCharSpace(bones.upperArmL, Math.sin(t * 1.9) * 0.05, 0, -0.24 - breath * 0.012);
-  poseBoneCharSpace(bones.forearmL, -0.22 + breath * 0.03, 0, 0);
-  poseBoneCharSpace(bones.upperArmR, -Math.sin(t * 1.9) * 0.05, 0, 0.24 + breath * 0.012);
-  poseBoneCharSpace(bones.forearmR, -0.22 + breath * 0.03, 0, 0);
+  if (bones.armsAlreadyRelaxed) {
+    poseBoneCharSpace(bones.upperArmL, Math.sin(t * 1.9) * 0.035, 0, -breath * 0.015);
+    poseBoneCharSpace(bones.forearmL, -0.04 + breath * 0.02, 0, 0);
+    poseBoneCharSpace(bones.upperArmR, -Math.sin(t * 1.9) * 0.035, 0, breath * 0.015);
+    poseBoneCharSpace(bones.forearmR, -0.04 + breath * 0.02, 0, 0);
+  } else {
+    poseBoneCharSpace(bones.upperArmL, Math.sin(t * 1.9) * 0.05, 0, -0.32 - breath * 0.012);
+    poseBoneCharSpace(bones.forearmL, -0.26 + breath * 0.03, 0, 0);
+    poseBoneCharSpace(bones.upperArmR, -Math.sin(t * 1.9) * 0.05, 0, 0.32 + breath * 0.012);
+    poseBoneCharSpace(bones.forearmR, -0.26 + breath * 0.03, 0, 0);
+  }
 
   poseBoneCharSpace(bones.thighL, 0, 0, 0);
   poseBoneCharSpace(bones.shinL, 0, 0, 0);
@@ -1011,7 +1102,7 @@ function animateSkinnedHumanoid(
 
 export function animatePS1Humanoid(
   rig: PS1HumanoidRig,
-  mode: 'idle' | 'walk' | 'attack' | 'telegraph' | 'stunned' | 'slipped' | 'dead',
+  mode: PS1AnimMode,
   t: number,
   hitFlash = false,
   lookTargetYaw?: number
@@ -1080,6 +1171,11 @@ export function animatePS1Humanoid(
     rig.leftArm.rotation.x = -0.3;
     rig.leftLeg.rotation.x = 0.2;
     rig.rightLeg.rotation.x = -0.2;
+  } else if (mode === 'dj') {
+    rig.leftLeg.rotation.x = 0;
+    rig.rightLeg.rotation.x = 0;
+    rig.leftArm.rotation.x = -0.95 + Math.sin(t * 10) * 0.14;
+    rig.rightArm.rotation.x = -0.9 + Math.cos(t * 6.5) * 0.14;
   } else {
     rig.leftLeg.rotation.x = 0;
     rig.rightLeg.rotation.x = 0;

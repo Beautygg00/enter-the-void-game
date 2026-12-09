@@ -36,6 +36,109 @@ function makeAsbestosBarrel(): THREE.Group {
   return g;
 }
 
+function makeDJBooth(): {
+  group: THREE.Group;
+  vinyls: THREE.Group[];
+  vuBars: THREE.Mesh[];
+} {
+  const g = new THREE.Group();
+  const caseMat = createPS1Material({ color: 0x181920 });
+  const metalMat = createPS1Material({ color: 0x5c626d });
+  const platterMat = createPS1Material({ color: 0x262930 });
+  const vinylMat = createPS1Material({ color: 0x0b0b0e });
+  const speakerConeMat = createPS1Material({ color: 0x101014 });
+
+  // Flight-case table + front golden PAE banner
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.02, 0.92), caseMat);
+  table.position.y = 0.51;
+  const trimTop = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.06, 0.98), metalMat);
+  trimTop.position.y = 1.03;
+  const frontBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.08, 0.96),
+    createPS1Material({
+      map: loadPS1Texture('assets/textures/merch-veneto-acciaio.jpg', 1, 1),
+      unlit: true,
+    })
+  );
+  frontBanner.position.set(0, 0.51, 0.47);
+  g.add(table, trimTop, frontBanner);
+
+  // Twin turntables + spinning vinyl records + tonearms
+  const vinyls: THREE.Group[] = [];
+  for (const [dx, lblColor] of [
+    [-0.68, 0xd4af37],
+    [0.68, 0x38e8ff],
+  ] as [number, number][]) {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.48), platterMat);
+    deck.position.set(dx, 1.09, 0);
+    const vinylGroup = new THREE.Group();
+    const record = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 14), vinylMat);
+    const label = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.024, 10),
+      createPS1Material({ color: lblColor, unlit: true })
+    );
+    const marker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.025, 0.026, 0.11),
+      createPS1Material({ color: 0xeeeee8, unlit: true })
+    );
+    marker.position.set(0.08, 0.004, 0.04);
+    vinylGroup.add(record, label, marker);
+    vinylGroup.position.set(dx - 0.03, 1.14, 0);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.24), metalMat);
+    arm.position.set(dx + 0.2, 1.15, -0.02);
+    arm.rotation.y = 0.28;
+    g.add(deck, vinylGroup, arm);
+    vinyls.push(vinylGroup);
+  }
+
+  // Central mixer + glowing LED VU-meter bars
+  const mixer = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.48), caseMat);
+  mixer.position.set(0, 1.09, 0);
+  g.add(mixer);
+
+  const vuBars: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i++) {
+    const col = i >= 4 ? 0xff3b30 : i >= 2 ? 0xffcc00 : 0x33ff66;
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.036, 0.025, 0.05),
+      createPS1Material({ color: col, unlit: true })
+    );
+    bar.position.set(-0.125 + i * 0.05, 1.15, 0.06);
+    g.add(bar);
+    vuBars.push(bar);
+  }
+
+  // Two stacked PA speakers flanking the console + record crate + stage light
+  for (const sx of [-1.52, 1.52]) {
+    const spk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.38, 0.58), caseMat);
+    spk.position.set(sx, 0.69, -0.05);
+    const woofer = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10), speakerConeMat);
+    woofer.rotation.x = Math.PI / 2;
+    woofer.position.set(sx, 0.45, 0.25);
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 10), speakerConeMat);
+    mid.rotation.x = Math.PI / 2;
+    mid.position.set(sx, 0.96, 0.25);
+    g.add(spk, woofer, mid);
+  }
+
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.42), createPS1Material({ color: 0x3b2a1e }));
+  crate.position.set(1.15, 0.18, 0.56);
+  const sleeve = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.34, 0.04),
+    createPS1Material({ color: 0xd4af37, unlit: true })
+  );
+  sleeve.position.set(1.15, 0.36, 0.56);
+  sleeve.rotation.x = -0.18;
+  g.add(crate, sleeve, makeBlobShadow(2.2));
+
+  const stageLight = new THREE.PointLight(0xffcc55, 18, 16, 1.3);
+  stageLight.position.set(0, 2.3, 0.4);
+  g.add(stageLight);
+
+  return { group: g, vinyls, vuBars };
+}
+
 function makeBossSUV(models: ModelRegistry): {
   group: THREE.Group;
   shieldMesh: THREE.Mesh;
@@ -298,23 +401,25 @@ export function buildLevel3Capannone(
   });
 
   // NPC 1: Midori Sovietica in the foggy Veneto fields!
-  const midoriRig = createPS1Humanoid({
-    id: 'midori',
-    skinColor: 0xe6c8ba,
-    shirtColor: 0x0a0a0e,
-    pantsColor: 0x0d0d11,
-    hairColor: 0x0b0b0e,
-    shirtPrint: 'CORSET',
-    hairStyle: 'bob_bangs',
-    bodyType: 'female_alt',
-    sunglasses: true,
-    holdXanax: true,
-    scale: 0.96,
-  });
+  const midoriRig =
+    models.createCharacterRigSync('midori') ??
+    createPS1Humanoid({
+      id: 'midori',
+      skinColor: 0xe6c8ba,
+      shirtColor: 0x0a0a0e,
+      pantsColor: 0x0d0d11,
+      hairColor: 0x0b0b0e,
+      shirtPrint: 'CORSET',
+      hairStyle: 'bob_bangs',
+      bodyType: 'female_alt',
+      sunglasses: true,
+      holdXanax: true,
+      scale: 0.96,
+    });
   midoriRig.group.position.set(-4.5, 0, 22);
   midoriRig.group.rotation.y = 0.6;
   const mTag = makeNameplateSprite('Midori Sovietica', '#ff66cc');
-  mTag.position.y = 2.75;
+  mTag.position.y = 2.45;
   midoriRig.group.add(mTag, makeBlobShadow(0.55));
   scene.add(midoriRig.group);
   npcRigs.set('midori', midoriRig);
@@ -347,7 +452,20 @@ export function buildLevel3Capannone(
     },
   });
 
-  // NPC 2: No Label at synth desk inside warehouse entrance
+  // NPC 2: No Label outside in the foggy fields at his DJ Turntable Booth!
+  const djBooth = makeDJBooth();
+  djBooth.group.position.set(5.85, 0, 13.8);
+  djBooth.group.rotation.y = -0.75;
+  scene.add(djBooth.group);
+  colliders.push({
+    id: 'dj-booth',
+    minX: 4.3,
+    maxX: 7.4,
+    minZ: 12.6,
+    maxZ: 15.0,
+    maxY: 1.5,
+  });
+
   const nlRig =
     models.createCharacterRigSync('nolabel') ??
     createPS1Humanoid({
@@ -360,22 +478,22 @@ export function buildLevel3Capannone(
       hairStyle: 'messy',
       headphones: true,
     });
-  nlRig.group.position.set(5.2, 0, 4.5);
-  nlRig.group.rotation.y = -0.8;
-  const nlTag = makeNameplateSprite('No Label (Carlo)', '#d4af37');
-  nlTag.position.y = 2.75;
+  nlRig.group.position.set(6.8, 0, 12.8);
+  nlRig.group.rotation.y = -0.75;
+  const nlTag = makeNameplateSprite('No Label', '#d4af37');
+  nlTag.position.y = 2.85;
   nlRig.group.add(nlTag, makeBlobShadow(0.55));
   scene.add(nlRig.group);
   npcRigs.set('nolabel-act3', nlRig);
 
   npcs.push({
     id: 'nolabel-act3',
-    name: 'No Label (Carlo)',
-    roleTag: 'CYBERPADANIA / BOSS GATE',
+    name: 'No Label',
+    roleTag: 'CYBERPADANIA / LIVE DJ SET',
     color: '#d4af37',
-    position: new THREE.Vector3(5.2, 0, 4.5),
+    position: new THREE.Vector3(6.8, 0, 12.8),
     mesh: nlRig.group,
-    interactRadius: 3.8,
+    interactRadius: 4.6,
     talked: false,
     onInteract: (): DialogueLine[] => [
       {
@@ -393,10 +511,10 @@ export function buildLevel3Capannone(
     ],
   });
 
-  // 2 Stray Dogs guarding the foggy field road
+  // 2 Stray Dogs guarding the foggy field road (clear of No Label's DJ booth)
   [
-    [-4, 14],
-    [4, 16],
+    [-5.5, 14],
+    [-1.5, 19.5],
   ].forEach(([dx, dz], idx) => {
     const dog = createPS1Dog();
     dog.add(makeBlobShadow(0.48));
@@ -476,6 +594,13 @@ export function buildLevel3Capannone(
   );
 
   const updateEffects = (dt: number, elapsed: number): void => {
+    for (const v of djBooth.vinyls) {
+      v.rotation.y = elapsed * 4.5;
+    }
+    djBooth.vuBars.forEach((bar, i) => {
+      const pulse = 0.6 + 1.1 * Math.abs(Math.sin(elapsed * 7.5 + i * 0.85));
+      bar.scale.y = pulse;
+    });
     for (const p of pickups) {
       if (!p.collected) p.mesh.rotation.y = elapsed * 2.0;
     }

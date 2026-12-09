@@ -61,6 +61,9 @@ export class ModelRegistry {
             color: tex ? 0xffffff : (oldMat?.color ?? 0xffffff),
             map: tex,
             side: oldMat?.side ?? THREE.FrontSide,
+            transparent: oldMat?.transparent ?? false,
+            opacity: oldMat?.opacity ?? 1,
+            alphaTest: oldMat?.alphaTest ?? 0,
           });
         }
       });
@@ -114,22 +117,119 @@ export class ModelRegistry {
         };
       };
 
-      const hips = captureBone('Hips');
+      const captureBoneAliases = (names: string[]): SkinnedBoneEntry | undefined => {
+        for (const n of names) {
+          const entry = captureBone(n);
+          if (entry) return entry;
+        }
+        return undefined;
+      };
+
+      const hips = captureBoneAliases(['Hips', 'root.x_01', 'root.x', 'mixamorigHips']);
+      const spine = captureBoneAliases(['Spine', 'spine_01.x_014', 'spine_01.x', 'mixamorigSpine']);
+      const chest = captureBoneAliases([
+        'Chest',
+        'spine_03.x_016',
+        'spine_02.x_015',
+        'spine_03.x',
+        'mixamorigSpine2',
+      ]);
+      const neck = captureBoneAliases(['Neck', 'neck.x_017', 'neck.x', 'mixamorigNeck']);
+      const head = captureBoneAliases(['Head', 'head.x_018', 'head.x', 'mixamorigHead']);
+      const upperArmL = captureBoneAliases([
+        'UpperArm_L',
+        'arm_stretch.l_041',
+        'arm_stretch.l',
+        'mixamorigLeftArm',
+      ]);
+      const forearmL = captureBoneAliases([
+        'Forearm_L',
+        'forearm_stretch.l_042',
+        'forearm_stretch.l',
+        'mixamorigLeftForeArm',
+      ]);
+      const upperArmR = captureBoneAliases([
+        'UpperArm_R',
+        'arm_stretch.r_020',
+        'arm_stretch.r',
+        'mixamorigRightArm',
+      ]);
+      const forearmR = captureBoneAliases([
+        'Forearm_R',
+        'forearm_stretch.r_021',
+        'forearm_stretch.r',
+        'mixamorigRightForeArm',
+      ]);
+      const thighL = captureBoneAliases([
+        'Thigh_L',
+        'thigh_stretch.l_02',
+        'thigh_stretch.l',
+        'mixamorigLeftUpLeg',
+      ]);
+      const shinL = captureBoneAliases([
+        'Shin_L',
+        'leg_stretch.l_03',
+        'leg_stretch.l',
+        'mixamorigLeftLeg',
+      ]);
+      const thighR = captureBoneAliases([
+        'Thigh_R',
+        'thigh_stretch.r_08',
+        'thigh_stretch.r',
+        'mixamorigRightUpLeg',
+      ]);
+      const shinR = captureBoneAliases([
+        'Shin_R',
+        'leg_stretch.r_09',
+        'leg_stretch.r',
+        'mixamorigRightLeg',
+      ]);
+
+      const restHipsPos = hips ? hips.bone.position.clone() : new THREE.Vector3(0, 0.86, 0);
+      const hipsUpVec = new THREE.Vector3(0, 1, 0);
+      if (hips?.bone.parent) {
+        const invParent = hips.bone.parent.matrixWorld.clone().invert();
+        hipsUpVec.set(0, 1, 0).transformDirection(invParent);
+        const parentScale = new THREE.Vector3();
+        hips.bone.parent.matrixWorld.decompose(
+          new THREE.Vector3(),
+          new THREE.Quaternion(),
+          parentScale
+        );
+        const avgScale = (parentScale.x + parentScale.y + parentScale.z) / 3;
+        if (avgScale > 1e-5) hipsUpVec.divideScalar(avgScale);
+      }
+
+      let armsAlreadyRelaxed = false;
+      if (upperArmL && forearmL) {
+        const pUpper = new THREE.Vector3();
+        const pFore = new THREE.Vector3();
+        upperArmL.bone.getWorldPosition(pUpper);
+        forearmL.bone.getWorldPosition(pFore);
+        const armDir = pFore.sub(pUpper).normalize();
+        if (armDir.y < -0.9) {
+          armsAlreadyRelaxed = true;
+        }
+      }
+
       skinnedRig = {
         hips,
-        spine: captureBone('Spine'),
-        chest: captureBone('Chest'),
-        neck: captureBone('Neck'),
-        head: captureBone('Head'),
-        upperArmL: captureBone('UpperArm_L'),
-        forearmL: captureBone('Forearm_L'),
-        upperArmR: captureBone('UpperArm_R'),
-        forearmR: captureBone('Forearm_R'),
-        thighL: captureBone('Thigh_L'),
-        shinL: captureBone('Shin_L'),
-        thighR: captureBone('Thigh_R'),
-        shinR: captureBone('Shin_R'),
+        spine,
+        chest,
+        neck,
+        head,
+        upperArmL,
+        forearmL,
+        upperArmR,
+        forearmR,
+        thighL,
+        shinL,
+        thighR,
+        shinR,
         restHipsY: hips ? hips.bone.position.y : 0.86,
+        restHipsPos,
+        hipsUpVec,
+        armsAlreadyRelaxed,
         lookYaw: 0,
       };
     }

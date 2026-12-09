@@ -332,7 +332,7 @@ export class GameHUD {
         ${obj.lines.map((l) => `${l.ok ? '[OK]' : '[ ]'} ${l.text}`).join(' · ')}
       </div>
       <div class="book-grid">
-        <div class="book-card"><b>NO LABEL (CARLO)</b><br/>Produttore di Cyberpadania e fondatore PAE. Ti ha messo in mano il fascicolo sotto i portici di Conselve.</div>
+        <div class="book-card"><b>NO LABEL</b><br/>Produttore di Cyberpadania e fondatore PAE. Ti ha messo in mano il fascicolo sotto i portici di Conselve.</div>
         <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio / Amianto-PFAS. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].</div>
         <div class="book-card"><b>SICKMATTEO665½</b><br/>Bologna-PD. Occhialini ovali, cargo, Salomon. Dice che la sua gentilezza contrasta l’eteropessimismo.</div>
         <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Strategia della Tensione e odio per gli autovelox su Via Roma. Tifa Fleximan.</div>
