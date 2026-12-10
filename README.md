@@ -32,7 +32,7 @@
 
 <br />
 
-<img src="docs/screenshot-gameplay.png" alt="Gameplay Atto 01 — Piazza Conselve con No Label davanti al Municipio" width="100%" />
+<img src="docs/screenshot-gameplay-v2.png" alt="Gameplay Atto 01 — Piazza Conselve con No Label davanti al Municipio" width="100%" />
 
 <sub><i>Atto 01 — Prima inquadratura in Piazza Conselve (PD): No Label davanti al Municipio e inizio missione in modalità PS2 (960×540).</i></sub>
 
