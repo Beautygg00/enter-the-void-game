@@ -1045,26 +1045,28 @@ function animateSkinnedHumanoid(
     const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.62, 0.62);
     bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
 
-    setHipsOffsetY(bones, -0.014 + breath * 0.008);
-    poseBoneCharSpace(bones.hips, 0.02, -0.09 + sway * 0.02, 0.045 + sway * 0.012);
-    poseBoneCharSpace(bones.spine, 0.03 + breath * 0.01, 0.04, -0.025);
-    poseBoneCharSpace(bones.chest, 0.02 + beat * 0.02, 0.08 + bones.lookYaw * 0.25, -0.02);
-    poseBoneCharSpace(bones.neck, -0.02, bones.lookYaw * 0.24, 0.015);
+    if (bones.hips) {
+      setHipsOffsetY(bones, -0.012 + breath * 0.008);
+    }
+    poseBoneCharSpace(bones.hips, 0.015, -0.06 + sway * 0.018, 0.03 + sway * 0.01);
+    poseBoneCharSpace(bones.spine, 0.02 + breath * 0.01, 0.03, -0.02);
+    poseBoneCharSpace(bones.chest, 0.02 + beat * 0.018, 0.05 + bones.lookYaw * 0.25, -0.015);
+    poseBoneCharSpace(bones.neck, -0.02, bones.lookYaw * 0.24, 0.01);
     poseBoneCharSpace(
       bones.head,
-      -0.02 + beat * 0.042,
-      bones.lookYaw * 0.52 + Math.sin(t * 0.95) * 0.06,
-      0.035
+      -0.02 + beat * 0.035,
+      bones.lookYaw * 0.52 + Math.sin(t * 0.95) * 0.05,
+      0.025
     );
 
-    poseBoneCharSpace(bones.upperArmL, 0.14 + beat * 0.025, 0.08, -0.46 - breath * 0.01);
-    poseBoneCharSpace(bones.forearmL, -0.34 + breath * 0.03, 0, 0.12);
-    poseBoneCharSpace(bones.upperArmR, -0.18 + Math.sin(t * 3.1) * 0.045, -0.12, 0.44 + breath * 0.01);
-    poseBoneCharSpace(bones.forearmR, -0.68 + beat * 0.055, -0.18, -0.10);
+    poseBoneCharSpace(bones.upperArmL, -0.04 + breath * 0.015, 0.04, -0.44 - breath * 0.012);
+    poseBoneCharSpace(bones.forearmL, -0.18 + breath * 0.02, 0.05, -0.06);
+    poseBoneCharSpace(bones.upperArmR, -0.07 - breath * 0.015, -0.05, 0.44 + breath * 0.012);
+    poseBoneCharSpace(bones.forearmR, -0.24 + breath * 0.025, -0.06, 0.06);
 
-    poseBoneCharSpace(bones.thighL, -0.14, 0.08, -0.04);
-    poseBoneCharSpace(bones.shinL, 0.22, 0, 0);
-    poseBoneCharSpace(bones.thighR, 0.06, -0.06, 0.04);
+    poseBoneCharSpace(bones.thighL, -0.09, 0.04, -0.03);
+    poseBoneCharSpace(bones.shinL, 0.14, 0, 0);
+    poseBoneCharSpace(bones.thighR, 0.04, -0.04, 0.03);
     poseBoneCharSpace(bones.shinR, 0.04, 0, 0);
     return;
   }

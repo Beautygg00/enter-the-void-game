@@ -354,16 +354,18 @@ export function buildLevel2Supermercato(
 
   // NPC: La Serte behind the counter (gifts [4] Sparachiodi / Pompa!)
   let shotgunGiven = false;
-  const laserteRig = createPS1Humanoid({
-    id: 'laserte-act2',
-    skinColor: 0xd8b498,
-    shirtColor: 0xeae8e0,
-    pantsColor: 0x22252b,
-    hairColor: 0x1a1512,
-    shirtPrint: 'ABOCIA',
-    hairStyle: 'mullet_cap',
-    sunglasses: true,
-  });
+  const laserteRig =
+    models.createCharacterRigSync('laserte') ??
+    createPS1Humanoid({
+      id: 'laserte-act2',
+      skinColor: 0xd8b498,
+      shirtColor: 0xeae8e0,
+      pantsColor: 0x22252b,
+      hairColor: 0x1a1512,
+      shirtPrint: 'ABOCIA',
+      hairStyle: 'mullet_cap',
+      sunglasses: true,
+    });
   laserteRig.group.position.set(-5.5, 0, 17.6);
   const halo = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.16, 0),
