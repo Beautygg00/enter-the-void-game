@@ -1061,7 +1061,7 @@ export function buildLevel1Conselve(
             speaker: 'NO LABEL',
             color: '#d4af37',
             voiceId: 'nolabel_act1_1',
-            text: 'Patrizia Artengo Edizioni, catalogo [PART011]. L’immensa vacuità dell’entroterra veneto tradotta in suono.',
+            text: 'Patrizia Artengo Edizioni. L’immensa vacuità dell’entroterra veneto tradotta in suono.',
           },
           {
             speaker: 'NO LABEL',

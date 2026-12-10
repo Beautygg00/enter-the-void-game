@@ -1,4 +1,4 @@
-# Copione Voci WhatsApp — `[PART011] ENTER THE VOID`
+# Copione Voci WhatsApp — `ENTER THE VOID`
 
 Mandate pure dei vocali WhatsApp grezzi e spontanei (anche cambiando due parole o bestemmiando a modo vostro: poi aggiorniamo i sottotitoli esattamente a quello che dite!).
 

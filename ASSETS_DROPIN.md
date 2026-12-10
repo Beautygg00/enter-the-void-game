@@ -1,4 +1,4 @@
-# Guida Drop-In Asset — `[PART011] ENTER THE VOID`
+# Guida Drop-In Asset — `ENTER THE VOID`
 
 Lo shell del gioco è già pronto per ricevere automaticamente **gli strumentali senza voce di No Label** e **i modelli 3D low-poly fatti con Tripo** senza dover toccare il codice TypeScript.
 

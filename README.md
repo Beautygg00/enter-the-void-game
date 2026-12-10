@@ -42,7 +42,7 @@
 
 ## Il Gioco
 
-**`[PART011]` ENTER THE VOID — Conselve Bootleg** è uno sparatutto in prima persona arcade in stile **PS1/PS2** sviluppato per **Patrizia Artengo Edizioni**.
+**ENTER THE VOID — Conselve Bootleg** è uno sparatutto in prima persona arcade in stile **PS1/PS2** sviluppato per **Patrizia Artengo Edizioni**.
 
 Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the Void* dentro un SUV blindato nel cuore della bassa padovana. Armato di **Beretta**, **bottiglia di Campari**, **bastone**, **Sparachiodi**, **Spritz** e della tua **vescica** (perfetta per far scivolare i nemici e mandare in corto l'elettronica), devi attraversare tutta Conselve insieme al collettivo PAE per riprenderti il disco e trasmettere la diretta finale su **TeleConselve**.
 
@@ -109,5 +109,5 @@ npm run build
 ---
 
 <div align="center">
-  <sub><strong>PATRIZIA ARTENGO EDIZIONI // [PART011]</strong></sub>
+  <sub><strong>PATRIZIA ARTENGO EDIZIONI</strong></sub>
 </div>

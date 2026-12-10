@@ -181,7 +181,7 @@ export class GameHUD {
       <div class="pause-overlay" id="pause-overlay">
         <div class="pause-panel">
           <div style="color:#55ffff;font-size:11px;letter-spacing:0.14em">PATRIZIA ARTENGO EDIZIONI</div>
-          <div style="font-family:Impact,sans-serif;font-size:2rem;color:#fff;margin-bottom:4px">PAUSA // [PART011]</div>
+          <div style="font-family:Impact,sans-serif;font-size:2rem;color:#fff;margin-bottom:4px">PAUSA // ENTER THE VOID</div>
           <button class="btn-primary" id="resume-btn">RIPRENDI PARTITA</button>
           <button class="btn-secondary" id="restart-act-btn">RICOMINCIA ATTO</button>
           <button class="btn-secondary" id="menu-btn">TORNA AL MENU PRINCIPALE</button>
@@ -203,7 +203,7 @@ export class GameHUD {
           </div>
           <div class="boot-center">
             <div>
-              <div class="boot-kicker">PATRIZIA ARTENGO EDIZIONI // CATALOGO [PART011]</div>
+              <div class="boot-kicker">PATRIZIA ARTENGO EDIZIONI</div>
               <h1 class="boot-title">ENTER THE VOID<br/>CONSELVE BOOTLEG</h1>
             </div>
             <div class="boot-quote">

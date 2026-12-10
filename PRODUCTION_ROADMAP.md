@@ -1,4 +1,4 @@
-# `[PART011]` ENTER THE VOID — Production Roadmap & Checklist
+# ENTER THE VOID — Production Roadmap & Checklist
 
 Documento operativo per portare **ENTER THE VOID — Conselve Bootleg** da build giocabile a release pubblica pronta per gli utenti finali (Desktop + Mobile).
 

@@ -1,4 +1,4 @@
-# COPIONE COMPLETO & TESTI DI GIOCO — `[PART011]` ENTER THE VOID (Conselve Bootleg)
+# COPIONE COMPLETO & TESTI DI GIOCO — ENTER THE VOID (Conselve Bootleg)
 
 > **Guida rapida per i tosi (come correggere / editare questo file):**
 > - Qui dentro ci sono **tutti i dialoghi, le schermate, gli obiettivi, le insegne, i cartelli, le scritte flash e i testi dell’interfaccia** estratti esattamente così come appaiono ora nel gioco.
@@ -34,7 +34,7 @@
 
 **Prima interazione** *(Effetto / Note: regala `+6` colpi Beretta e `+1` Spritz in tasca)*
 - **`[A1-NOLABEL-1]`** (`voiceId: nolabel_act1_1`)
-  > "Patrizia Artengo Edizioni, catalogo [PART011]. L’immensa vacuità dell’entroterra veneto tradotta in suono."
+  > "Patrizia Artengo Edizioni. L’immensa vacuità dell’entroterra veneto tradotta in suono."
 - **`[A1-NOLABEL-2A]`** (`voiceId: nolabel_act1_2`)
   > "Appena sgancio le strumentali qui trema la Bassa. Intanto bevi, calcia i paroni e spacca tutto. Daghe."
 
@@ -206,13 +206,13 @@ Fonte: `src/ui/hud.ts` — visibile in qualsiasi momento premendo `[TAB]` (o bot
 Fonti: `index.html`, `public/manifest.webmanifest`, `src/ui/hud.ts`, `src/main.ts`.
 
 ### Titolo pagina & Metadati PWA
-- **`[META-TITLE]`** (`index.html`): `[PART011] ENTER THE VOID — Conselve Bootleg`
+- **`[META-TITLE]`** (`index.html`): `ENTER THE VOID — Conselve Bootleg`
 - **`[META-PWA-NAME]`** (`manifest.webmanifest`): `ENTER THE VOID — Conselve Bootleg`
 - **`[META-PWA-SHORT]`** (`manifest.webmanifest`): `ENTER THE VOID`
-- **`[META-PWA-DESC]`** (`manifest.webmanifest`): `Patrizia Artengo Edizioni [PART011] — 3-Act PS1/PS2 Arcade FPS`
+- **`[META-PWA-DESC]`** (`manifest.webmanifest`): `Patrizia Artengo Edizioni — 3-Act PS1/PS2 Arcade FPS`
 
 ### Schermata Iniziale (Boot / Menu Principale)
-- **`[BOOT-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI // CATALOGO [PART011]`
+- **`[BOOT-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI`
 - **`[BOOT-TITLE]`**: `ENTER THE VOID` / `CONSELVE BOOTLEG`
 - **`[BOOT-QUOTE]`**:
   > `“IL PARON DELL’AMIANTO HA SEQUESTRATO IL DISCO ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”`
@@ -245,7 +245,7 @@ Fonti: `index.html`, `public/manifest.webmanifest`, `src/ui/hud.ts`, `src/main.t
 
 ### Menu Pausa (`[P]` o `[ESC]`)
 - **`[PAUSE-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI`
-- **`[PAUSE-TITLE]`**: `PAUSA // [PART011]`
+- **`[PAUSE-TITLE]`**: `PAUSA // ENTER THE VOID`
 - **`[PAUSE-BTN-RESUME]`**: `RIPRENDI PARTITA`
 - **`[PAUSE-BTN-RESTART]`**: `RICOMINCIA ATTO`
 - **`[PAUSE-BTN-MENU]`**: `TORNA AL MENU PRINCIPALE`
