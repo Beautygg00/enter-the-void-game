@@ -75,7 +75,7 @@ def point_camera_at(cam_obj, target: Vector):
 
 
 def reshape_head_proportions(mesh_obj):
-    """Balanced anatomical proportions on Z > 1.50 + gentle +4.5% head scale around neck pivot."""
+    """Balanced anatomical proportions on Z > 1.50 + youthful chin, softer cheeks & slimmer neck."""
     bm = bmesh.new()
     bm.from_mesh(mesh_obj.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
@@ -89,9 +89,38 @@ def reshape_head_proportions(mesh_obj):
             x_new = x * (1.0 + 0.065 * w_wide)
             # Gentle +4.5% uniform head scale around (0, -0.01, 1.52) so head-to-shoulder & glasses proportions feel natural
             s_fac = 1.0 + 0.045 * w_head
-            v.co.x = x_new * s_fac
-            v.co.y = -0.01 + (y + 0.01) * s_fac
-            v.co.z = 1.52 + (z_new - 1.52) * s_fac
+            x = x_new * s_fac
+            y = -0.01 + (y + 0.01) * s_fac
+            z = 1.52 + (z_new - 1.52) * s_fac
+
+        # Youthful anti-age sculpting:
+        # 1. Shorter, softer chin (lift +8mm, tuck +4mm back)
+        if 1.530 <= z <= 1.615 and y < -0.01 and abs(x) < 0.065:
+            w_cz = smoothstep(1.530, 1.565, z) * (1.0 - smoothstep(1.565, 1.615, z))
+            w_cx = 1.0 - smoothstep(0.025, 0.065, abs(x))
+            w_cy = smoothstep(-0.010, -0.035, y)
+            w_chin_y = w_cz * w_cx * w_cy
+            z += 0.008 * w_chin_y
+            y += 0.004 * w_chin_y
+
+        # 2. Softer youthful cheeks (+2.5mm width, -2mm forward fullness)
+        if 1.595 <= z <= 1.665 and 0.030 < abs(x) < 0.088 and y < 0.01:
+            w_chk_z = smoothstep(1.595, 1.630, z) * (1.0 - smoothstep(1.630, 1.665, z))
+            w_chk_x = smoothstep(0.030, 0.052, abs(x)) * (1.0 - smoothstep(0.068, 0.088, abs(x)))
+            w_chk_y = smoothstep(0.010, -0.025, y)
+            w_cheek = w_chk_z * w_chk_x * w_chk_y
+            x += (0.0025 if x >= 0.0 else -0.0025) * w_cheek
+            y -= 0.0020 * w_cheek
+
+        # 3. Slightly slimmer neck (~6.5% radius reduction around z=1.505)
+        if 1.455 <= z <= 1.560 and abs(x) < 0.092:
+            w_nz = smoothstep(1.455, 1.505, z) * (1.0 - smoothstep(1.505, 1.560, z))
+            w_nx = 1.0 - smoothstep(0.065, 0.092, abs(x))
+            w_neck = w_nz * w_nx
+            x *= 1.0 - 0.065 * w_neck
+            y *= 1.0 - 0.065 * w_neck
+
+        v.co.x, v.co.y, v.co.z = x, y, z
     bm.normal_update()
     bm.to_mesh(mesh_obj.data)
     bm.free()
@@ -220,12 +249,12 @@ def build_and_bake_texture(mesh_obj, front_shirt_path, back_shirt_path, face_rgb
     base_tex.image = orig_img
     cur_col = base_tex.outputs["Color"]
 
-    # Fair unified Italian skin target: sRGB (194, 155, 134) matching real photo albedo without studio blow-out
+    # Fair unified Italian skin target: sRGB (198, 160, 140) matching clean-shaven photo albedo
     fair_skin_rgb = nt.nodes.new("ShaderNodeRGB")
     fair_skin_rgb.outputs[0].default_value = (
-        srgb_to_linear(194 / 255.0),
-        srgb_to_linear(155 / 255.0),
-        srgb_to_linear(134 / 255.0),
+        srgb_to_linear(198 / 255.0),
+        srgb_to_linear(160 / 255.0),
+        srgb_to_linear(140 / 255.0),
         1.0,
     )
 
@@ -293,40 +322,22 @@ def build_and_bake_texture(mesh_obj, front_shirt_path, back_shirt_path, face_rgb
     nt.links.new(head_all_mask, head_base_str.inputs[0])
     cur_col = mix_overlay(nt, cur_col, fair_skin_rgb.outputs[0], head_base_str.outputs["Value"])
 
-    # Subtle 3-day beard stubble tint around lower jaw & cheeks
-    _, jaw_stubble_mask = build_rect_mask_nodes(
-        nt, geom.outputs["Position"], geom.outputs["Normal"],
-        x_min=-0.098, x_max=0.098, z_min=1.545, z_max=1.658,
-        normal_axis_y_sign=-1, normal_thresh=-0.25, feather=0.24,
-    )
-    stubble_rgb = nt.nodes.new("ShaderNodeRGB")
-    stubble_rgb.outputs[0].default_value = (
-        srgb_to_linear(132 / 255.0),
-        srgb_to_linear(108 / 255.0),
-        srgb_to_linear(94 / 255.0),
-        1.0,
-    )
-    jaw_stub_str = nt.nodes.new("ShaderNodeMath"); jaw_stub_str.operation = "MULTIPLY"
-    jaw_stub_str.inputs[1].default_value = 0.32
-    nt.links.new(jaw_stubble_mask, jaw_stub_str.inputs[0])
-    cur_col = mix_overlay(nt, cur_col, stubble_rgb.outputs[0], jaw_stub_str.outputs["Value"])
-
-    # D. Subtle buzzed shaved-head fuzz on upper/back/side scalp
+    # D. Youthful 2-3mm buzzcut grain wrapping cleanly around sides, back & upper crown
     buzz_img = bpy.data.images.load(scalp_buzz_path, check_existing=False)
     buzz_tex = nt.nodes.new("ShaderNodeTexImage")
     buzz_tex.image = buzz_img
     buzz_tex.extension = "REPEAT"
     buzz_scale = nt.nodes.new("ShaderNodeVectorMath"); buzz_scale.operation = "SCALE"
-    buzz_scale.inputs["Scale"].default_value = 5.5
+    buzz_scale.inputs["Scale"].default_value = 7.5
     nt.links.new(geom.outputs["Position"], buzz_scale.inputs[0])
     nt.links.new(buzz_scale.outputs["Vector"], buzz_tex.inputs["Vector"])
     _, buzz_mask = build_rect_mask_nodes(
         nt, geom.outputs["Position"], geom.outputs["Normal"],
-        x_min=-0.126, x_max=0.126, z_min=1.67, z_max=1.825,
-        normal_axis_y_sign=+1, normal_thresh=-0.10, feather=0.26,
+        x_min=-0.126, x_max=0.126, z_min=1.692, z_max=1.825,
+        normal_axis_y_sign=+1, normal_thresh=-0.38, feather=0.28,
     )
     buzz_str = nt.nodes.new("ShaderNodeMath"); buzz_str.operation = "MULTIPLY"
-    buzz_str.inputs[1].default_value = 0.48
+    buzz_str.inputs[1].default_value = 0.56
     nt.links.new(buzz_mask, buzz_str.inputs[0])
     cur_col = mix_overlay(nt, cur_col, buzz_tex.outputs["Color"], buzz_str.outputs["Value"])
 
@@ -972,12 +983,16 @@ sheet.save(out_path)
     import json
     subprocess.run(["python3", "-c", stitch_code, json.dumps(frame_paths), preview_out], check=True)
 
-    # Crop real photo neatly to match face frame for direct side-by-side comparison
+    # Crop real photo proportionally to match 3:4 face frame for direct side-by-side comparison
     real_crop_path = os.path.join(scratch_dir, "cmp_real_photo.png")
     subprocess.run([
         "python3", "-c",
         "import sys; from PIL import Image; "
-        "im=Image.open(sys.argv[1]).convert('RGB').crop((150,330,1010,1480)).resize((480,640),Image.Resampling.LANCZOS); "
+        "im=Image.open(sys.argv[1]).convert('RGB'); "
+        "w,h=im.size; "
+        "cw=int(w*0.76); ch=int(cw*4/3); "
+        "x0=max(0,(w-cw)//2); y0=max(0,int(h*0.12)); "
+        "im=im.crop((x0,y0,min(w,x0+cw),min(h,y0+ch))).resize((480,640),Image.Resampling.LANCZOS); "
         "im.save(sys.argv[2])",
         real_photo_path, real_crop_path,
     ], check=True)
