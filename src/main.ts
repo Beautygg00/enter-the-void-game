@@ -1,5 +1,19 @@
 import * as THREE from 'three';
 import './style.css';
+import {
+  fetchLeaderboard,
+  getRewardUrl,
+  getSavedUsername,
+  getUnlockedAct,
+  isDevEligible,
+  isDevMode,
+  resetUnlockedActs,
+  sanitizeUsername,
+  saveUsername,
+  setDevMode,
+  submitRun,
+  unlockAct,
+} from './engine/apiClient';
 import { AudioEngine } from './engine/audio';
 import { ModelRegistry } from './engine/modelLoader';
 import { createPS1Material } from './engine/ps1Material';
@@ -21,7 +35,7 @@ import type {
   WeaponId,
 } from './game/types';
 import { ViewModelController } from './game/weapons';
-import { GameHUD } from './ui/hud';
+import { computeRankBadge, GameHUD } from './ui/hud';
 import { MobileControls } from './ui/mobileControls';
 
 const FLASH_WORDS = [
@@ -40,12 +54,32 @@ const FLASH_WORDS = [
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
 
-const ps1 = new PS1Renderer(canvas);
+const hud = new GameHUD(hudRoot);
+let ps1: PS1Renderer | null = null;
+try {
+  ps1 = new PS1Renderer(canvas);
+  ps1.bindContextHandlers(
+    () => {
+      if (running && !pauseMenuOpen) {
+        pauseMenuOpen = true;
+        hud.showPause(true);
+      }
+      audio.stopPeeLoop();
+      hud.showWebGLError('Contesto grafico WebGL perso. Attendi il ripristino o ricarica la pagina.');
+    },
+    () => {
+      hud.showWebGLError(null);
+    }
+  );
+} catch {
+  hud.showWebGLError('WebGL non è supportato o è bloccato su questo browser. Attiva accelerazione hardware o prova un altro browser.');
+}
+
 const audio = new AudioEngine();
 const models = new ModelRegistry();
-const hud = new GameHUD(hudRoot);
 
 function cycleGraphicsMode(): void {
+  if (!ps1) return;
   const cur = ps1.getGraphicsMode();
   const next = cur === 'ps2' ? 'hd' : 'ps2';
   ps1.setGraphicsMode(next);
@@ -111,8 +145,12 @@ let tracerLines: { line: THREE.Line; life: number }[] = [];
 let running = false;
 let gameOver = false;
 let transitioning = false;
+let isStarting = false;
 let bookOpen = false;
 let pauseMenuOpen = false;
+let runStartedFromAct1 = false;
+let runUsedRestart = false;
+let currentUsername = getSavedUsername() || 'BOCIA';
 let xeroxBurst = 0;
 let hurtBurst = 0;
 let hitstopTimer = 0;
@@ -315,11 +353,15 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
 
 async function triggerActTransition(nextAct: 2 | 3): Promise<void> {
   running = false;
+  const unlocked = unlockAct(nextAct);
+  hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
+
   const title =
     nextAct === 2 ? 'ATTO 02 // SUPERMERCATO CIANO' : 'ATTO 03 // CAPANNONE AMIANTO';
   const sub =
     nextAct === 2 ? 'MANHUNT 2 — CARRELLI, GUARDIE E SPARACHIODI' : 'SIAMO IN FALLOUT — LIBERA ENTER THE VOID';
   hud.showIntermission(title, sub);
+  await models.ensureActModels(nextAct);
   await loadAct(nextAct, true);
   audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
   window.setTimeout(() => {
@@ -345,6 +387,41 @@ function randomFlash(): string {
   return FLASH_WORDS[Math.floor(Math.random() * FLASH_WORDS.length)];
 }
 
+function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false): void {
+  const isVictory = reason === 'victory';
+  if (isVictory) {
+    const unlocked = unlockAct(3);
+    hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
+  }
+  hud.showEndScreen(player, stats, reason, currentUsername);
+
+  const fullRun = isVictory && runStartedFromAct1 && !runUsedRestart && !isDevTest;
+  const devPreview = isDevMode() && (isDevTest || !fullRun);
+  const rankBadge = computeRankBadge(player, reason);
+
+  void submitRun({
+    username: currentUsername,
+    score: player.score,
+    timeSeconds: stats.timeSeconds,
+    rankBadge,
+    spritzDrunk: stats.spritzDrunk,
+    litersPeed: stats.litersPeed,
+    fullRun,
+    devPreview,
+  }).then((res) => {
+    hud.setEndScreenResult(
+      res,
+      currentUsername,
+      isVictory,
+      fullRun,
+      devPreview,
+      getRewardUrl,
+      () => audio.stopMusic()
+    );
+    hud.renderBootLeaderboard(res.entries, res.online, currentUsername);
+  });
+}
+
 function triggerPlayerDeath(): void {
   if (gameOver) return;
   gameOver = true;
@@ -352,7 +429,7 @@ function triggerPlayerDeath(): void {
   audio.stopPeeLoop();
   audio.playSporca('svejate', { priority: 'high', volume: 1.15 });
   if (document.pointerLockElement) document.exitPointerLock();
-  hud.showEndScreen(player, stats, 'dead');
+  finishAndSubmitEndScreen('dead');
 }
 
 function damagePlayer(amount: number, hurtAmount = 0.8): void {
@@ -798,7 +875,7 @@ function findNearestInteractable(): { label: string; run: () => void } | null {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  ps1.resize();
+  ps1?.resize();
 });
 
 document.addEventListener('pointerlockchange', () => {
@@ -878,6 +955,7 @@ hud.onResume(() => {
 
 hud.onRestartAct(() => {
   if (!running) return;
+  runUsedRestart = true;
   pauseMenuOpen = false;
   hud.showPause(false);
   void loadAct(world.actNumber, false);
@@ -895,11 +973,21 @@ hud.onReturnToMenu(() => {
   audio.stopVoiceLine();
   mobile.setVisible(false);
   if (document.pointerLockElement) document.exitPointerLock();
+  hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
   hud.showBootScreen();
+  void fetchLeaderboard().then((res) => hud.renderBootLeaderboard(res.entries, res.online, currentUsername));
   audio.playBlip(340);
 });
 
 window.addEventListener('keydown', (e) => {
+  const activeEl = document.activeElement;
+  if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement) {
+    if (e.code === 'Enter' && !running) {
+      e.preventDefault();
+      void startGame(1);
+    }
+    return;
+  }
   keys.add(e.code);
   if (!running) return;
 
@@ -965,19 +1053,52 @@ hud.onLockBannerClick(() => tryPointerLock());
 hud.onDialogueAdvance(advanceDialogue);
 
 async function startGame(startAct: 1 | 2 | 3): Promise<void> {
-  await audio.init();
-  await models.init();
-  resetRunState(startAct);
-  await loadAct(startAct, true);
-  await viewModel.loadOverrides(models);
+  if (isStarting || !ps1) return;
 
-  hud.hideBootScreen();
-  hud.showPlayHUD(true);
-  gameOver = false;
-  running = true;
-  hud.setLockBanner(!pointerLocked && !mobile.isTouchDevice());
-  tryPointerLock();
-  hud.triggerFlash(startAct === 1 ? 'CONSELVE' : startAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
+  const unlocked = getUnlockedAct();
+  if (startAct > unlocked && !isDevMode()) {
+    hud.setUsernameError(`Atto 0${startAct} bloccato: completa prima l’Atto precedente.`);
+    audio.playBlip(220);
+    return;
+  }
+
+  const validName = sanitizeUsername(hud.getUsernameInput());
+  if (!validName) {
+    hud.setUsernameError('Inserisci un Nome Utente (min 2 caratteri) prima di giocare.');
+    hud.focusUsername();
+    audio.playBlip(220);
+    return;
+  }
+
+  currentUsername = validName;
+  saveUsername(validName);
+  hud.setUsernameError('');
+  isStarting = true;
+
+  try {
+    await audio.init();
+    await models.init((loaded, total) => hud.setBootProgress(loaded, total));
+    if (startAct === 3) {
+      hud.showIntermission('ATTO 03 // CAPANNONE AMIANTO', 'CARICAMENTO ASSET FINALI...');
+      await models.ensureActModels(3);
+      hud.hideIntermission();
+    }
+    resetRunState(startAct);
+    runStartedFromAct1 = startAct === 1;
+    runUsedRestart = false;
+    await loadAct(startAct, true);
+    await viewModel.loadOverrides(models);
+
+    hud.hideBootScreen();
+    hud.showPlayHUD(true);
+    gameOver = false;
+    running = true;
+    hud.setLockBanner(!pointerLocked && !mobile.isTouchDevice());
+    tryPointerLock();
+    hud.triggerFlash(startAct === 1 ? 'CONSELVE' : startAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
+  } finally {
+    isStarting = false;
+  }
 }
 
 hud.onStart((act) => {
@@ -988,9 +1109,45 @@ hud.onReplay(() => {
   void startGame(1);
 });
 
-// Background preview on boot screen
+hud.onDevToggle(() => {
+  const next = setDevMode(!isDevMode());
+  hud.updateProgressionUI(getUnlockedAct(), next, isDevEligible());
+  audio.playBlip(next ? 680 : 340);
+});
+
+hud.onDevResetUnlock(() => {
+  const resetAct = resetUnlockedActs();
+  hud.updateProgressionUI(resetAct, isDevMode(), isDevEligible());
+  hud.setUsernameError('Sblocchi resettati all’Atto 01.');
+  audio.playBlip(300);
+});
+
+hud.onDevTestFinale(() => {
+  if (!isDevMode()) return;
+  const validName = sanitizeUsername(hud.getUsernameInput()) || currentUsername || 'DEV_BOCIA';
+  currentUsername = validName;
+  saveUsername(validName);
+  resetRunState(3);
+  player.score = 4250;
+  stats.timeSeconds = 215;
+  stats.spritzDrunk = 4;
+  stats.litersPeed = 3.2;
+  stats.bossDefeated = true;
+  stats.maxCombo = 4;
+  hud.hideBootScreen();
+  void audio.init().then(() => {
+    void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
+  });
+  finishAndSubmitEndScreen('victory', true);
+});
+
+// Boot initialization: saved username, progression, leaderboard, and deduplicated asset preload
+hud.setUsernameInput(getSavedUsername());
+hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
+void fetchLeaderboard().then((res) => hud.renderBootLeaderboard(res.entries, res.online, getSavedUsername()));
+
 void (async () => {
-  await models.init();
+  await models.init((loaded, total) => hud.setBootProgress(loaded, total));
   world = buildLevel1Conselve(models, () => stats, () => {}, () => {});
   world.scene.add(camera);
 })();
@@ -1007,7 +1164,7 @@ function loop(nowMs: number): void {
   if (running) {
     if (hitstopTimer > 0) {
       hitstopTimer -= rawDt;
-      ps1.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
+      ps1?.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
       return;
     }
 
@@ -1252,7 +1409,7 @@ function loop(nowMs: number): void {
         audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
         if (document.pointerLockElement) document.exitPointerLock();
         void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
-        hud.showEndScreen(player, stats, 'victory');
+        finishAndSubmitEndScreen('victory');
       }
     }
 
@@ -1283,7 +1440,9 @@ function loop(nowMs: number): void {
             ? 'dj'
             : npc.id === 'nolabel'
               ? 'idle_cool'
-              : 'idle';
+              : npc.id === 'matteo'
+                ? 'idle_smoke'
+                : 'idle';
         animatePS1Humanoid(rig, npcAnimMode, t, false, lookYaw);
       }
     }
@@ -1509,7 +1668,7 @@ function loop(nowMs: number): void {
     camera.lookAt(0, 2.2, -6);
   }
 
-  ps1.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
+  ps1?.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
 }
 
 requestAnimationFrame(loop);

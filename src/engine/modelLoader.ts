@@ -11,68 +11,145 @@ interface ModelManifest {
   };
 }
 
+const ACT3_ONLY_KEYS = new Set(['midori', 'suv-paron']);
+
+export type ModelProgressCallback = (loaded: number, total: number, key: string) => void;
+
 export class ModelRegistry {
   private readonly loader = new GLTFLoader();
   private manifest: ModelManifest = {};
   private readonly cache = new Map<string, THREE.Object3D>();
+  private readonly inFlight = new Map<string, Promise<THREE.Object3D | null>>();
+  private manifestPromise: Promise<void> | null = null;
+  private coreInitPromise: Promise<void> | null = null;
+  private act3Promise: Promise<void> | null = null;
+  private coreLoadedCount = 0;
+  private coreTotalCount = 0;
 
-  public async init(): Promise<void> {
-    try {
-      const res = await fetch('assets/models/manifest.json');
-      if (res.ok) {
-        this.manifest = (await res.json()) as ModelManifest;
+  private async ensureManifest(): Promise<void> {
+    if (this.manifestPromise) return this.manifestPromise;
+    this.manifestPromise = (async () => {
+      try {
+        const res = await fetch('assets/models/manifest.json');
+        if (res.ok) {
+          this.manifest = (await res.json()) as ModelManifest;
+        }
+      } catch {
+        this.manifest = {};
       }
-    } catch {
-      this.manifest = {};
-    }
-    await this.preloadCharacters(Object.keys(this.manifest));
+    })();
+    return this.manifestPromise;
   }
 
-  public async preloadCharacters(keys: string[]): Promise<void> {
-    await Promise.all(keys.map((k) => this.tryGetModel(k)));
+  public async init(onProgress?: ModelProgressCallback): Promise<void> {
+    await this.ensureManifest();
+    const coreKeys = Object.keys(this.manifest).filter((k) => !ACT3_ONLY_KEYS.has(k));
+    this.coreTotalCount = coreKeys.length;
+
+    if (this.coreInitPromise) {
+      if (onProgress && this.coreTotalCount > 0) {
+        onProgress(this.coreLoadedCount, this.coreTotalCount, '');
+      }
+      return this.coreInitPromise;
+    }
+
+    this.coreLoadedCount = 0;
+    if (onProgress) onProgress(0, this.coreTotalCount, '');
+
+    this.coreInitPromise = this.preloadCharacters(coreKeys, (loaded, total, key) => {
+      this.coreLoadedCount = loaded;
+      onProgress?.(loaded, total, key);
+    });
+    return this.coreInitPromise;
+  }
+
+  public async ensureActModels(act: 1 | 2 | 3, onProgress?: ModelProgressCallback): Promise<void> {
+    if (act !== 3) return;
+    await this.ensureManifest();
+    if (this.act3Promise) return this.act3Promise;
+    const act3Keys = Object.keys(this.manifest).filter((k) => ACT3_ONLY_KEYS.has(k));
+    if (act3Keys.length === 0) return;
+    this.act3Promise = this.preloadCharacters(act3Keys, onProgress);
+    return this.act3Promise;
+  }
+
+  public async preloadCharacters(keys: string[], onProgress?: ModelProgressCallback): Promise<void> {
+    const total = keys.length;
+    if (total === 0) {
+      onProgress?.(0, 0, '');
+      return;
+    }
+    let loaded = 0;
+    await Promise.all(
+      keys.map(async (k) => {
+        await this.tryGetModel(k);
+        loaded += 1;
+        onProgress?.(loaded, total, k);
+      })
+    );
   }
 
   public async tryGetModel(key: string): Promise<THREE.Object3D | null> {
+    await this.ensureManifest();
     const entry = this.manifest[key];
     if (!entry || !entry.file) return null;
 
     const existing = this.cache.get(key);
     if (existing) return SkeletonUtils.clone(existing);
 
-    try {
-      const gltf = await this.loader.loadAsync(`assets/models/${entry.file}`);
-      const root = gltf.scene;
-      const scale = entry.scale ?? 1;
-      root.scale.setScalar(scale);
-
-      root.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-            mesh.frustumCulled = false;
-          }
-          const oldMat = mesh.material as THREE.MeshStandardMaterial;
-          const tex = oldMat?.map ?? null;
-          if (tex) {
-            configurePS1Texture(tex, 1, 1);
-            tex.wrapT = THREE.ClampToEdgeWrapping;
-          }
-          mesh.material = createPS1Material({
-            color: tex ? 0xffffff : (oldMat?.color ?? 0xffffff),
-            map: tex,
-            side: oldMat?.side ?? THREE.FrontSide,
-            transparent: oldMat?.transparent ?? false,
-            opacity: oldMat?.opacity ?? 1,
-            alphaTest: oldMat?.alphaTest ?? 0,
-          });
-        }
-      });
-
-      this.cache.set(key, root);
-      return SkeletonUtils.clone(root);
-    } catch {
-      return null;
+    const pending = this.inFlight.get(key);
+    if (pending) {
+      const res = await pending;
+      return res ? SkeletonUtils.clone(res) : null;
     }
+
+    const loadPromise = (async (): Promise<THREE.Object3D | null> => {
+      try {
+        const gltf = await this.loader.loadAsync(`assets/models/${entry.file}`);
+        const root = gltf.scene;
+        const scale = entry.scale ?? 1;
+        root.scale.setScalar(scale);
+
+        root.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+              mesh.frustumCulled = false;
+            }
+            const oldMat = mesh.material as THREE.MeshStandardMaterial;
+            const tex = oldMat?.map ?? null;
+            if (tex) {
+              configurePS1Texture(tex, 1, 1);
+              tex.wrapT = THREE.ClampToEdgeWrapping;
+            }
+            const hasEmissive = Boolean(
+              oldMat?.emissive &&
+                (oldMat.emissive.r > 0.05 || oldMat.emissive.g > 0.05 || oldMat.emissive.b > 0.05)
+            );
+            mesh.material = createPS1Material({
+              color: tex ? 0xffffff : hasEmissive ? oldMat.emissive : (oldMat?.color ?? 0xffffff),
+              map: tex,
+              unlit: hasEmissive || undefined,
+              side: oldMat?.side ?? THREE.FrontSide,
+              transparent: oldMat?.transparent ?? false,
+              opacity: oldMat?.opacity ?? 1,
+              alphaTest: oldMat?.alphaTest ?? 0,
+            });
+          }
+        });
+
+        this.cache.set(key, root);
+        return root;
+      } catch {
+        return null;
+      } finally {
+        this.inFlight.delete(key);
+      }
+    })();
+
+    this.inFlight.set(key, loadPromise);
+    const loadedRoot = await loadPromise;
+    return loadedRoot ? SkeletonUtils.clone(loadedRoot) : null;
   }
 
   public createCharacterRigSync(key: string): PS1HumanoidRig | null {
@@ -207,7 +284,7 @@ export class ModelRegistry {
         upperArmL.bone.getWorldPosition(pUpper);
         forearmL.bone.getWorldPosition(pFore);
         const armDir = pFore.sub(pUpper).normalize();
-        if (armDir.y < -0.9) {
+        if (armDir.y < -0.96) {
           armsAlreadyRelaxed = true;
         }
       }

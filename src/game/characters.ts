@@ -869,6 +869,7 @@ function poseBoneCharSpace(
 export type PS1AnimMode =
   | 'idle'
   | 'idle_cool'
+  | 'idle_smoke'
   | 'dj'
   | 'walk'
   | 'attack'
@@ -1068,6 +1069,48 @@ function animateSkinnedHumanoid(
     poseBoneCharSpace(bones.shinL, 0.14, 0, 0);
     poseBoneCharSpace(bones.thighR, 0.04, -0.04, 0.03);
     poseBoneCharSpace(bones.shinR, 0.04, 0, 0);
+    return;
+  }
+
+  if (mode === 'idle_smoke') {
+    // Relaxed stance with arms close to body and a slow casual cigarette puff with right hand
+    const breath = Math.sin(t * 2.0);
+    const sway = Math.sin(t * 1.0);
+    const puff = Math.pow(Math.max(0, Math.sin(t * 0.68)), 6);
+    const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.62, 0.62);
+    bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
+
+    setHipsOffsetY(bones, -0.006 + breath * 0.007);
+    poseBoneCharSpace(bones.hips, 0.012, -0.04 + sway * 0.015, 0.025 + sway * 0.008);
+    poseBoneCharSpace(bones.spine, 0.018 + breath * 0.01, 0.02, -0.015);
+    poseBoneCharSpace(bones.chest, 0.018 + breath * 0.015, 0.03 + bones.lookYaw * 0.22, -0.01);
+    poseBoneCharSpace(bones.neck, -0.015, bones.lookYaw * 0.24, 0.008);
+    poseBoneCharSpace(
+      bones.head,
+      -0.02 + 0.05 * puff,
+      bones.lookYaw * 0.52 + Math.sin(t * 0.9) * 0.04,
+      0.02
+    );
+
+    poseBoneCharSpace(bones.upperArmL, -0.04 + breath * 0.015, 0.05, -0.32 - breath * 0.01);
+    poseBoneCharSpace(bones.forearmL, -0.18 + breath * 0.02, 0.04, -0.02);
+    poseBoneCharSpace(
+      bones.upperArmR,
+      -0.12 - 0.34 * puff - breath * 0.015,
+      0.08 + 0.12 * puff,
+      0.28 - 0.04 * puff + breath * 0.01
+    );
+    poseBoneCharSpace(
+      bones.forearmR,
+      -0.58 - 0.80 * puff + breath * 0.025,
+      0.24 + 0.14 * puff,
+      0.04 - 0.34 * puff
+    );
+
+    poseBoneCharSpace(bones.thighL, -0.06, 0.03, -0.02);
+    poseBoneCharSpace(bones.shinL, 0.09, 0, 0);
+    poseBoneCharSpace(bones.thighR, 0.03, -0.03, 0.02);
+    poseBoneCharSpace(bones.shinR, 0.03, 0, 0);
     return;
   }
 

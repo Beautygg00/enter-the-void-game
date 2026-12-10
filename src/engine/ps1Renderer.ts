@@ -11,8 +11,11 @@ export class PS1Renderer {
   private mode: GraphicsMode = 'ps2';
   public renderWidth = 960;
   public renderHeight = 540;
+  private contextLost = false;
+  private readonly canvasEl: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement) {
+    this.canvasEl = canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: false,
@@ -202,6 +205,19 @@ export class PS1Renderer {
     }
   }
 
+  public bindContextHandlers(onLost: () => void, onRestored: () => void): void {
+    this.canvasEl.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      onLost();
+    });
+    this.canvasEl.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.resize();
+      onRestored();
+    });
+  }
+
   public render(
     scene: THREE.Scene,
     camera: THREE.Camera,
@@ -210,6 +226,7 @@ export class PS1Renderer {
     xerox: number,
     hurt: number
   ): void {
+    if (this.contextLost) return;
     this.postMat.uniforms.uTime.value = time;
     this.postMat.uniforms.uDrunk.value = drunk;
     this.postMat.uniforms.uXerox.value = xerox;

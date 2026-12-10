@@ -1,6 +1,31 @@
 import * as THREE from 'three';
+import type { LeaderboardEntry, SubmitRunResult } from '../engine/apiClient';
 import type { GraphicsMode } from '../engine/ps1Material';
 import type { DialogueLine, GameLevel, LevelStats, PlayerState } from '../game/types';
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function formatDuration(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+export function computeRankBadge(player: PlayerState, reason: 'victory' | 'dead'): string {
+  if (reason === 'dead') return 'LASCIATO AGLI SCIACALLI IN PADANIA';
+  if (player.score >= 5500) return 'SINDACO DI CONSELVE';
+  if (player.score >= 3500) return 'VENETO D’ACCIAIO';
+  if (player.score >= 1800) return 'TOSO SVEGLIO';
+  return 'ABOCIA';
+}
 
 export class GameHUD {
   private readonly root: HTMLElement;
@@ -41,6 +66,27 @@ export class GameHUD {
   private dialogueText!: HTMLDivElement;
   private bootScreen!: HTMLDivElement;
   private endScreen!: HTMLDivElement;
+  private usernameInput!: HTMLInputElement;
+  private usernameErrorEl!: HTMLDivElement;
+  private bootProgressWrap!: HTMLDivElement;
+  private bootProgressBar!: HTMLDivElement;
+  private bootProgressText!: HTMLDivElement;
+  private startBtn!: HTMLButtonElement;
+  private controlsModalEl!: HTMLDivElement;
+  private webglErrorOverlayEl!: HTMLDivElement;
+  private webglErrorTextEl!: HTMLDivElement;
+  private lbBadgeEl!: HTMLSpanElement;
+  private lbListEl!: HTMLDivElement;
+  private devBarEl!: HTMLDivElement;
+  private devToggleBtn!: HTMLButtonElement;
+  private devTestFinaleBtn!: HTMLButtonElement;
+  private devResetUnlockBtn!: HTMLButtonElement;
+  private endLbStatusEl!: HTMLDivElement;
+  private endLbListEl!: HTMLDivElement;
+  private rewardBoxEl!: HTMLDivElement;
+  private rewardTitleEl!: HTMLDivElement;
+  private rewardBodyEl!: HTMLDivElement;
+  private assetsReady = false;
 
   private flashTimeout = 0;
 
@@ -98,7 +144,7 @@ export class GameHUD {
       </div>
 
       <div class="hud-bottom-right" id="hud-br" style="display:none">
-        <div id="track-label" style="color:#d4af37;font-weight:bold">PAE AUDIO: SFX LIVE (SLOT PRONTO)</div>
+        <div id="track-label" style="color:#d4af37;font-weight:bold">PAE AUDIO: SFX LIVE</div>
         <div id="gfx-label" style="color:#55ffff;font-size:11px;font-weight:bold;margin-top:2px">[G] GRAFICA: PS2 (960×540)</div>
         <div style="font-size:10px;color:#8b949e;margin-top:2px">[P/ESC] Pausa · [TAB] Libro · [R] Ricarica · [M] Mute</div>
       </div>
@@ -153,8 +199,9 @@ export class GameHUD {
           <div class="boot-left">
             <img class="boot-logo" src="assets/existing/pae-logo.png" alt="Patrizia Artengo Edizioni" />
             <img class="boot-cover" src="assets/existing/cover.jpeg" alt="Enter the Void Cover" />
+            <button class="btn-secondary" id="open-controls-btn" style="font-size:0.9rem;padding:8px 10px">COMANDI &amp; REGOLE</button>
           </div>
-          <div class="boot-right">
+          <div class="boot-center">
             <div>
               <div class="boot-kicker">PATRIZIA ARTENGO EDIZIONI // CATALOGO [PART011]</div>
               <h1 class="boot-title">ENTER THE VOID<br/>CONSELVE BOOTLEG</h1>
@@ -162,24 +209,88 @@ export class GameHUD {
             <div class="boot-quote">
               “IL PARON DELL’AMIANTO HA SEQUESTRATO IL DISCO ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”
             </div>
-            <div class="controls-grid">
-              <div><b>WASD</b> — Muovi il bocia</div>
-              <div><b>Mouse / Frecce</b> — Guarda</div>
-              <div><b>Click SX / Spazio</b> — Spara / Mena</div>
-              <div><b>V / Shift</b> — Calcio / Carrelli</div>
-              <div><b>Q</b> — Bevi Spritz (Turbo + Cura)</div>
-              <div><b>F / Click DX</b> — Piscia (Pozze + Corto)</div>
-              <div><b>E / TAB</b> — Parla / Libro Nero PAE</div>
-              <div><b>1-4 / R / G</b> — Armi / Ricarica / PS2-HD</div>
+            <div class="username-box">
+              <div class="username-label">
+                <span>NOME UTENTE (CLASSIFICA CONSELVE)</span>
+                <span>2–16 CARATTERI</span>
+              </div>
+              <input
+                type="text"
+                id="username-input"
+                class="username-input"
+                maxlength="16"
+                autocomplete="nickname"
+                placeholder="Inserisci il tuo nome (es. Bocia99)..."
+              />
+              <div class="username-error" id="username-error"></div>
             </div>
+            <div class="boot-progress-wrap" id="boot-progress-wrap">
+              <div class="boot-progress-track"><div class="boot-progress-bar" id="boot-progress-bar"></div></div>
+              <div class="boot-progress-text" id="boot-progress-text">CARICAMENTO ASSET 3D: 0%</div>
+            </div>
+            <button class="btn-primary" id="start-btn" disabled>CARICAMENTO ASSET...</button>
             <div class="roadmap-strip">
-              <div class="roadmap-item live" data-act="1">01 PIAZZA CONSELVE<br/><b>[CLICCA PER GIOCARE]</b></div>
-              <div class="roadmap-item live" data-act="2">02 SUPERMERCATO CIANO<br/><b>[CLICCA PER GIOCARE]</b></div>
-              <div class="roadmap-item live" data-act="3">03 CAPANNONE &amp; BOSS<br/><b>[CLICCA PER GIOCARE]</b></div>
-              <div class="roadmap-item" style="cursor:default">AUDIO &amp; VOCI<br/>[SLOT PRONTI]</div>
+              <div class="roadmap-item live" data-act="1"><b>01 PIAZZA CONSELVE</b><br/><span>[SBLOCCATO]</span></div>
+              <div class="roadmap-item locked" data-act="2"><b>02 SUPERMERCATO</b><br/><span>[BLOCCATO]</span></div>
+              <div class="roadmap-item locked" data-act="3"><b>03 CAPANNONE &amp; BOSS</b><br/><span>[BLOCCATO]</span></div>
             </div>
-            <button class="btn-primary" id="start-btn">AVVIA BOOTLEG [DA ATTO 01]</button>
+            <div class="dev-bar" id="dev-bar">
+              <span style="color:#55ffff;font-weight:bold">DEV:</span>
+              <button class="dev-pill" id="dev-toggle-btn" type="button">DEV MODE: ON</button>
+              <button class="dev-pill" id="dev-test-finale-btn" type="button">TESTA FINALE + PREMIO</button>
+              <button class="dev-pill" id="dev-reset-unlock-btn" type="button">RESET SBLOCCHI</button>
+            </div>
           </div>
+          <div class="boot-leaderboard">
+            <div class="lb-header">
+              <span>CLASSIFICA TOP 10</span>
+              <span class="lb-badge" id="lb-badge">ONLINE</span>
+            </div>
+            <div class="lb-list" id="lb-list">
+              <div class="lb-empty">Caricamento classifica...</div>
+            </div>
+            <div style="font-size:9.5px;color:#7d8691;line-height:1.35;margin-top:auto">
+              Solo le run complete <b>Atto 1 → 3</b> entrano in classifica e sbloccano la <b>traccia regalo segreta</b>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="book-overlay" id="controls-modal" style="z-index:35">
+        <div class="book-panel" style="width:min(600px,94vw);border-color:#55ffff;background:#090c11">
+          <div class="book-header" style="border-color:#55ffff">
+            <div>
+              <div style="font-size:11px;color:#55ffff;letter-spacing:0.12em">MANUALE DI SOPRAVVIVENZA PADANA</div>
+              <div style="font-family:Impact,sans-serif;font-size:1.5rem;color:#fff">COMANDI &amp; REGOLE</div>
+            </div>
+            <button class="btn-primary" id="close-controls-btn" style="padding:6px 12px;font-size:0.95rem">CHIUDI</button>
+          </div>
+          <div class="controls-grid">
+            <div><b>WASD</b> — Muovi il bocia</div>
+            <div><b>Mouse / Frecce</b> — Guarda</div>
+            <div><b>Click SX / Spazio</b> — Spara / Mena</div>
+            <div><b>V / Shift</b> — Calcio / Carrelli</div>
+            <div><b>Q</b> — Bevi Spritz (Turbo + Cura)</div>
+            <div><b>F / Click DX</b> — Piscia (Pozze + Corto)</div>
+            <div><b>E / TAB</b> — Parla / Libro Nero PAE</div>
+            <div><b>1-4 / R / G</b> — Armi / Ricarica / PS2-HD</div>
+            <div><b>N / M</b> — Cambia Traccia / Mute</div>
+            <div><b>P / ESC</b> — Pausa / Menu</div>
+          </div>
+          <div style="font-size:12px;color:#b7bec4;margin-top:12px;line-height:1.45">
+            • Gli Atti vanno giocati in ordine (<b>1 → 2 → 3</b>): una volta raggiunto un Atto resta sbloccato.<br/>
+            • Completa una run intera dall’<b>Atto 01</b> fino alla sconfitta del <b>SUV Blindato</b> per registrare il punteggio in classifica e ricevere la <b>traccia premio segreta</b> nella schermata TeleConselve.
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay-screen" id="webgl-error-overlay" style="display:none;z-index:45">
+        <div class="webgl-error-card">
+          <div style="color:#ff4514;font-family:Impact,sans-serif;font-size:1.7rem">ERRORE GRAFICO WEBGL</div>
+          <div id="webgl-error-text" style="font-size:13px;line-height:1.45;color:#d6dce2">
+            Il contesto grafico WebGL è stato interrotto o non è supportato da questo browser.
+          </div>
+          <button class="btn-primary" type="button" onclick="window.location.reload()">RICARICA PAGINA</button>
         </div>
       </div>
 
@@ -191,6 +302,14 @@ export class GameHUD {
           <img class="tg-frame" src="assets/existing/frames/telegiornale.jpg" alt="TeleConselve" />
           <div id="end-stats" class="stats-table"></div>
           <div class="rank-badge" id="end-rank"></div>
+          <div class="reward-box" id="reward-box" style="display:none">
+            <div class="reward-box-title" id="reward-title">PREMIO VITTORIA // TRACCIA SEGRETA</div>
+            <div id="reward-body" style="font-size:12px;color:#d8f8e4;line-height:1.4"></div>
+          </div>
+          <div class="end-lb-box">
+            <div id="end-lb-status" style="font-size:11px;color:#88f7ff;font-weight:bold"></div>
+            <div class="lb-list" id="end-lb-list" style="max-height:145px"></div>
+          </div>
           <button class="btn-primary" id="replay-btn">RIGIOCA DALL’ATTO 01</button>
           <button class="btn-secondary" id="end-menu-btn">TORNA AL MENU</button>
         </div>
@@ -234,6 +353,36 @@ export class GameHUD {
     this.dialogueText = this.root.querySelector('#dialogue-text')!;
     this.bootScreen = this.root.querySelector('#boot-screen')!;
     this.endScreen = this.root.querySelector('#end-screen')!;
+    this.usernameInput = this.root.querySelector('#username-input')!;
+    this.usernameErrorEl = this.root.querySelector('#username-error')!;
+    this.bootProgressWrap = this.root.querySelector('#boot-progress-wrap')!;
+    this.bootProgressBar = this.root.querySelector('#boot-progress-bar')!;
+    this.bootProgressText = this.root.querySelector('#boot-progress-text')!;
+    this.startBtn = this.root.querySelector('#start-btn')!;
+    this.controlsModalEl = this.root.querySelector('#controls-modal')!;
+    this.webglErrorOverlayEl = this.root.querySelector('#webgl-error-overlay')!;
+    this.webglErrorTextEl = this.root.querySelector('#webgl-error-text')!;
+    this.lbBadgeEl = this.root.querySelector('#lb-badge')!;
+    this.lbListEl = this.root.querySelector('#lb-list')!;
+    this.devBarEl = this.root.querySelector('#dev-bar')!;
+    this.devToggleBtn = this.root.querySelector('#dev-toggle-btn')!;
+    this.devTestFinaleBtn = this.root.querySelector('#dev-test-finale-btn')!;
+    this.devResetUnlockBtn = this.root.querySelector('#dev-reset-unlock-btn')!;
+    this.endLbStatusEl = this.root.querySelector('#end-lb-status')!;
+    this.endLbListEl = this.root.querySelector('#end-lb-list')!;
+    this.rewardBoxEl = this.root.querySelector('#reward-box')!;
+    this.rewardTitleEl = this.root.querySelector('#reward-title')!;
+    this.rewardBodyEl = this.root.querySelector('#reward-body')!;
+
+    this.root.querySelector('#open-controls-btn')!.addEventListener('click', () => {
+      this.controlsModalEl.style.display = 'flex';
+    });
+    this.root.querySelector('#close-controls-btn')!.addEventListener('click', () => {
+      this.controlsModalEl.style.display = 'none';
+    });
+    this.usernameInput.addEventListener('input', () => {
+      this.usernameErrorEl.textContent = '';
+    });
   }
 
   public onStart(cb: (act: 1 | 2 | 3) => void): void {
@@ -312,8 +461,120 @@ export class GameHUD {
     this.lockBannerEl.style.display = visible ? 'block' : 'none';
   }
 
+  public onDevToggle(cb: () => void): void {
+    this.devToggleBtn.addEventListener('click', cb);
+  }
+
+  public onDevTestFinale(cb: () => void): void {
+    this.devTestFinaleBtn.addEventListener('click', cb);
+  }
+
+  public onDevResetUnlock(cb: () => void): void {
+    this.devResetUnlockBtn.addEventListener('click', cb);
+  }
+
+  public getUsernameInput(): string {
+    return this.usernameInput.value;
+  }
+
+  public setUsernameInput(val: string): void {
+    this.usernameInput.value = val;
+  }
+
+  public setUsernameError(msg: string): void {
+    this.usernameErrorEl.textContent = msg;
+  }
+
+  public focusUsername(): void {
+    this.usernameInput.focus();
+  }
+
+  public setBootProgress(loaded: number, total: number): void {
+    const pct = total <= 0 ? 100 : Math.min(100, Math.round((loaded / total) * 100));
+    this.bootProgressBar.style.width = `${pct}%`;
+    if (pct >= 100) {
+      this.assetsReady = true;
+      this.bootProgressText.textContent = 'ASSET 3D PRONTI (100%)';
+      this.bootProgressWrap.style.opacity = '0.7';
+      this.startBtn.disabled = false;
+      this.startBtn.textContent = 'AVVIA BOOTLEG [DA ATTO 01]';
+    } else {
+      this.assetsReady = false;
+      this.bootProgressText.textContent = `CARICAMENTO ASSET 3D: ${pct}% (${loaded}/${total})`;
+      this.bootProgressWrap.style.opacity = '1';
+      this.startBtn.disabled = true;
+      this.startBtn.textContent = `CARICAMENTO ${pct}%...`;
+    }
+  }
+
+  public isAssetsReady(): boolean {
+    return this.assetsReady;
+  }
+
+  public updateProgressionUI(unlockedAct: 1 | 2 | 3, devMode: boolean, devEligible: boolean): void {
+    this.devBarEl.classList.toggle('visible', devEligible);
+    if (devEligible) {
+      this.devToggleBtn.textContent = devMode ? 'DEV MODE: ON' : 'DEV MODE: OFF';
+      this.devToggleBtn.classList.toggle('off', !devMode);
+    }
+
+    this.root.querySelectorAll<HTMLElement>('.roadmap-item[data-act]').forEach((el) => {
+      const act = Number(el.dataset.act) as 1 | 2 | 3;
+      const unlocked = devMode || act <= unlockedAct;
+      const labelSpan = el.querySelector('span');
+      el.classList.remove('live', 'locked', 'dev-unlocked');
+      if (act <= unlockedAct) {
+        el.classList.add('live');
+        if (labelSpan) labelSpan.textContent = '[SBLOCCATO]';
+      } else if (devMode) {
+        el.classList.add('dev-unlocked');
+        if (labelSpan) labelSpan.textContent = '[DEV: SBLOCCATO]';
+      } else {
+        el.classList.add('locked');
+        if (labelSpan) labelSpan.textContent = '[BLOCCATO 🔒]';
+      }
+      el.dataset.unlocked = unlocked ? '1' : '0';
+    });
+  }
+
+  private renderLeaderboardRows(targetEl: HTMLElement, entries: LeaderboardEntry[], limit: number, highlightName?: string): void {
+    if (entries.length === 0) {
+      targetEl.innerHTML = '<div class="lb-empty">Nessuna run registrata.<br/>Completa Atto 1 → 3 per primo!</div>';
+      return;
+    }
+    const normHighlight = highlightName?.trim().toLowerCase();
+    targetEl.innerHTML = entries
+      .slice(0, limit)
+      .map((entry, idx) => {
+        const isMe = Boolean(normHighlight && entry.username.trim().toLowerCase() === normHighlight);
+        const cls = ['lb-row', idx === 0 ? 'top1' : '', isMe ? 'me' : ''].filter(Boolean).join(' ');
+        return `<div class="${cls}">
+          <span class="lb-pos">#${idx + 1}</span>
+          <span class="lb-name" title="${escapeHtml(entry.rankBadge)}">${escapeHtml(entry.username)}</span>
+          <span class="lb-score">${entry.score}</span>
+          <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
+        </div>`;
+      })
+      .join('');
+  }
+
+  public renderBootLeaderboard(entries: LeaderboardEntry[], online: boolean, highlightName?: string): void {
+    this.lbBadgeEl.textContent = online ? 'ONLINE' : 'LOCALE';
+    this.lbBadgeEl.classList.toggle('offline', !online);
+    this.renderLeaderboardRows(this.lbListEl, entries, 10, highlightName);
+  }
+
+  public showWebGLError(message: string | null): void {
+    if (!message) {
+      this.webglErrorOverlayEl.style.display = 'none';
+      return;
+    }
+    this.webglErrorTextEl.textContent = message;
+    this.webglErrorOverlayEl.style.display = 'flex';
+  }
+
   public setTrackName(name: string | null): void {
-    this.trackLabel.textContent = name ? `♫ NO LABEL: ${name}` : 'PAE AUDIO: SFX LIVE (SLOT PRONTO)';
+    this.trackLabel.textContent = name ? `♫ NO LABEL: ${name}` : 'PAE AUDIO: SFX LIVE';
   }
 
   public setGraphicsLabel(mode: GraphicsMode): void {
@@ -552,7 +813,12 @@ export class GameHUD {
     ctx.fill();
   }
 
-  public showEndScreen(player: PlayerState, stats: LevelStats, reason: 'victory' | 'dead'): void {
+  public showEndScreen(
+    player: PlayerState,
+    stats: LevelStats,
+    reason: 'victory' | 'dead',
+    username = 'BOCIA'
+  ): void {
     this.showPlayHUD(false);
     this.bookOverlayEl.style.display = 'none';
     this.endScreen.style.display = 'flex';
@@ -565,27 +831,78 @@ export class GameHUD {
         ? 'TELECONSELVE // SCANDALO A CONSELVE: ENTER THE VOID È FUORI!'
         : 'TELECONSELVE // CARCER CITY NEWS — BOLLETTINO DI PROVINCIA';
 
-    let rank = 'ABOCIA';
-    if (reason === 'dead') {
-      rank = 'LASCIATO AGLI SCIACALLI IN PADANIA';
-    } else if (player.score >= 5500) {
-      rank = 'RANGO: SINDACO DI CONSELVE';
-    } else if (player.score >= 3500) {
-      rank = 'RANGO: VENETO D’ACCIAIO';
-    } else if (player.score >= 1800) {
-      rank = 'RANGO: TOSO SVEGLIO';
-    }
-
-    rankEl.textContent = rank;
+    const rankTitle = computeRankBadge(player, reason);
+    rankEl.textContent = reason === 'dead' ? rankTitle : `RANGO: ${rankTitle}`;
     statsEl.innerHTML = `
+      <div>Giocatore</div><b>${escapeHtml(username)}</b>
       <div>Esito operazione</div><b>${reason === 'victory' ? 'DISCO ENTER THE VOID LIBERATO!' : `CADUTO ALL’ATTO ${stats.actNumber}`}</b>
+      <div>Tempo</div><b>${formatDuration(stats.timeSeconds)}</b>
       <div>Punteggio Totale (Max ×${stats.maxCombo})</div><b>${player.score} PTS</b>
       <div>Spritz Campari bevuti</div><b>${stats.spritzDrunk}</b>
       <div>Litri pisciati in giro</div><b>${stats.litersPeed.toFixed(1)} L</b>
       <div>Scivoloni causati</div><b>${stats.slipsCaused}</b>
-      <div>Autovelox / Casse fritte</div><b>${stats.autoveloxFried}</b>
-      <div>Carrelli / Fusti / Cartelli</div><b>${stats.propsBroken + stats.cartsKicked + stats.barrelsExploded}</b>
+      <div>Autovelox / Casse / Props</div><b>${stats.autoveloxFried} / ${stats.propsBroken + stats.cartsKicked + stats.barrelsExploded}</b>
       <div>Boss SUV Blindato</div><b>${stats.bossDefeated ? 'DISTRUTTO' : 'ANCORA INTERO'}</b>
     `;
+
+    this.rewardBoxEl.style.display = reason === 'victory' ? 'flex' : 'none';
+    if (reason === 'victory') {
+      this.rewardTitleEl.textContent = 'PREMIO VITTORIA // SBLOCCO IN CORSO...';
+      this.rewardBodyEl.textContent = 'Verifica completamento run con Cloudflare in corso...';
+    }
+    this.endLbStatusEl.textContent = 'Aggiornamento classifica...';
+    this.endLbListEl.innerHTML = '';
+  }
+
+  public setEndScreenResult(
+    result: SubmitRunResult,
+    username: string,
+    isVictory: boolean,
+    fullRun: boolean,
+    devPreview: boolean,
+    getRewardUrlFn: (token: string, dl: boolean) => string,
+    onRewardPlay: () => void
+  ): void {
+    const modeTag = result.online ? '' : ' (modalità offline locale)';
+    if (result.saved && result.placement) {
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag}: #${result.placement} IN CONSELVE (${username})`;
+    } else if (!isVictory) {
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} — Completa tutti e 3 gli Atti per entrare in classifica.`;
+    } else if (devPreview || !fullRun) {
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} — Run DEV/parziale non registrata (solo run complete Atto 1 → 3).`;
+    } else {
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag}: ${result.error || 'Impossibile salvare punteggio'}`;
+    }
+
+    this.renderLeaderboardRows(this.endLbListEl, result.entries, 5, username);
+
+    if (!isVictory) {
+      this.rewardBoxEl.style.display = 'none';
+      return;
+    }
+
+    this.rewardBoxEl.style.display = 'flex';
+    this.rewardTitleEl.textContent = `PREMIO VITTORIA // ${result.rewardTitle}`;
+    if (result.rewardReady && result.rewardToken) {
+      const streamUrl = getRewardUrlFn(result.rewardToken, false);
+      const dlUrl = getRewardUrlFn(result.rewardToken, true);
+      this.rewardBodyEl.innerHTML = `
+        <audio id="reward-audio" class="reward-audio" controls preload="metadata" src="${streamUrl}"></audio>
+        <div class="reward-actions" style="margin-top:6px">
+          <a class="btn-primary" style="text-decoration:none;font-size:0.95rem;padding:8px 14px" href="${dlUrl}" download>SCARICA TRACCIA PREMIO</a>
+          <span style="font-size:10px;color:#9de8b8">Link privato attivo per 10 minuti.</span>
+        </div>
+      `;
+      const audioEl = this.rewardBodyEl.querySelector<HTMLAudioElement>('#reward-audio');
+      audioEl?.addEventListener('play', onRewardPlay);
+    } else if (result.online) {
+      this.rewardBodyEl.innerHTML = `
+        <div><b>Accesso premio verificato!</b> Server Cloudflare connesso, ma la traccia MP3 non è ancora stata caricata su KV (<code>reward-track.mp3</code>).</div>
+      `;
+    } else {
+      this.rewardBodyEl.innerHTML = `
+        <div>Impossibile contattare il server Cloudflare per sbloccare il link della traccia premio. Controlla la connessione e riprova.</div>
+      `;
+    }
   }
 }

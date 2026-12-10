@@ -194,6 +194,17 @@ export class AudioEngine {
     return this.muted;
   }
 
+  public stopMusic(): void {
+    if (this.musicSource) {
+      try {
+        this.musicSource.stop();
+      } catch {
+        // ignore
+      }
+      this.musicSource = null;
+    }
+  }
+
   public toggleMute(): boolean {
     this.muted = !this.muted;
     if (this.masterGain && this.ctx) {
