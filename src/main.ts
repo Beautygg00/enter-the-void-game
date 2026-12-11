@@ -40,7 +40,7 @@ import { MobileControls } from './ui/mobileControls';
 
 const FLASH_WORDS = [
   'BOIA ZIO MAN',
-  'SCRANTCH',
+  'STRONK',
   'HITTA MALISSIMO',
   'FIKA',
   'NATURALMENTE',
@@ -521,7 +521,7 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
       stats.cartsKicked++;
       audio.playCartCrash();
       dp.vel = pushDir.clone().multiplyScalar(15);
-      awardCombo(90, 'CARRELLO LANCIATO', 'SCRANTCH', false);
+      awardCombo(90, 'CARRELLO LANCIATO', 'STRONK', false);
     }
     return;
   }
@@ -720,7 +720,7 @@ function performKick(now: number): void {
     } else {
       en.state = 'stunned';
       en.stunnedUntil = now + 1.5;
-      awardCombo(55, 'SPINTONE', 'SCRANTCH', false);
+      awardCombo(55, 'SPINTONE', 'STRONK', false);
     }
   }
 
@@ -1559,7 +1559,7 @@ function loop(nowMs: number): void {
             perIdCooldownMs: 4000,
             volume: 1.0,
           });
-          awardCombo(100, 'SCIVOLONE SUL PISCIO', 'SCRANTCH', false);
+          awardCombo(100, 'SCIVOLONE SUL PISCIO', 'STRONK', false);
         }
 
         if (en.state === 'slipped') {

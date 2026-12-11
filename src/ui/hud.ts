@@ -127,7 +127,7 @@ export class GameHUD {
       </div>
 
       <div class="boss-hud" id="boss-hud">
-        <div class="boss-title" id="boss-name">IL PARON DELL’AMIANTO // SUV BLINDATO</div>
+        <div class="boss-title" id="boss-name">IL PARÒN DELL’AMIANTO // SUV BLINDATO</div>
         <div class="bar-track"><div class="bar-fill bar-shield" id="boss-shield-bar" style="width:100%"></div></div>
         <div class="bar-track" style="margin-top:4px"><div class="bar-fill bar-hp" id="boss-hp-bar" style="width:100%"></div></div>
       </div>
@@ -181,7 +181,7 @@ export class GameHUD {
       <div class="pause-overlay" id="pause-overlay">
         <div class="pause-panel">
           <div style="color:#55ffff;font-size:11px;letter-spacing:0.14em">PATRIZIA ARTENGO EDIZIONI</div>
-          <div style="font-family:Impact,sans-serif;font-size:2rem;color:#fff;margin-bottom:4px">PAUSA // ENTER THE VOID</div>
+          <div style="font-family:Impact,sans-serif;font-size:2rem;color:#fff;margin-bottom:4px">PAUSA // [PART011]</div>
           <button class="btn-primary" id="resume-btn">RIPRENDI PARTITA</button>
           <button class="btn-secondary" id="restart-act-btn">RICOMINCIA ATTO</button>
           <button class="btn-secondary" id="menu-btn">TORNA AL MENU PRINCIPALE</button>
@@ -203,11 +203,11 @@ export class GameHUD {
           </div>
           <div class="boot-center">
             <div>
-              <div class="boot-kicker">PATRIZIA ARTENGO EDIZIONI</div>
-              <h1 class="boot-title">ENTER THE VOID<br/>CONSELVE BOOTLEG</h1>
+              <div class="boot-kicker">PATRIZIA ARTENGO EDIZIONI PRESENTA</div>
+              <h1 class="boot-title">THE VOID ENTER<br/>CONSELVE BOOTLEG</h1>
             </div>
             <div class="boot-quote">
-              “IL PARON DELL’AMIANTO HA SEQUESTRATO IL DISCO ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”
+              “IL PARÒN DELL’AMIANTO HA SEQUESTRATO IL DISCO “ENTER THE VOID” A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”
             </div>
             <div class="username-box">
               <div class="username-label">
@@ -437,13 +437,27 @@ export class GameHUD {
     }
   }
 
+  public stopRewardAudio(): void {
+    const audioEl = this.rewardBodyEl.querySelector<HTMLAudioElement>('#reward-audio');
+    if (audioEl) {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+      audioEl.removeAttribute('src');
+      audioEl.load();
+    }
+    this.rewardBodyEl.innerHTML = '';
+    this.rewardBoxEl.style.display = 'none';
+  }
+
   public hideBootScreen(): void {
+    this.stopRewardAudio();
     this.bootScreen.style.display = 'none';
     this.endScreen.style.display = 'none';
     this.pauseOverlayEl.style.display = 'none';
   }
 
   public showBootScreen(): void {
+    this.stopRewardAudio();
     this.showPlayHUD(false);
     this.showDialogue(null);
     this.bookOverlayEl.style.display = 'none';
@@ -593,12 +607,12 @@ export class GameHUD {
         ${obj.lines.map((l) => `${l.ok ? '[OK]' : '[ ]'} ${l.text}`).join(' · ')}
       </div>
       <div class="book-grid">
-        <div class="book-card"><b>NO LABEL</b><br/>Produttore di Cyberpadania e fondatore PAE. Ti ha messo in mano il fascicolo sotto i portici di Conselve.</div>
-        <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio / Amianto-PFAS. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].</div>
-        <div class="book-card"><b>SICKMATTEO665½</b><br/>Bologna-PD. Occhialini ovali, cargo, Salomon. Dice che la sua gentilezza contrasta l’eteropessimismo.</div>
-        <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Strategia della Tensione e odio per gli autovelox su Via Roma. Tifa Fleximan.</div>
+        <div class="book-card"><b>NO LABEL</b><br/>Produttore di Veneto d’Acciaio, Cyberpadania e fondatore di Patrizia Artengo Edizioni. Ti ha messo in mano il fascicolo sotto i portici di Conselve.</div>
+        <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio, ha un legame controverso col paròn dell’amianto. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].</div>
+        <div class="book-card"><b>SICKMATTEO665½</b><br/>La costola bolognese di Veneto d’Acciaio. Occhialini ovali, cargo, Salomon. La sua gentilezza contrasta l’eteropessimismo.</div>
+        <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Grezzo liricista contemporaneo, unico membro di Veneto d’Acciaio riemigrato in Lombardia. Tifa Fleximan.</div>
         <div class="book-card"><b>EL VECIO MARITAN</b><br/>Custode dei campi veneti col bastone contro i cani randagi.</div>
-        <div class="book-card"><b>IL PARON DELL’AMIANTO</b><br/>Tiene sequestrato il disco Enter the Void dentro il SUV Blindato al Capannone Nord.</div>
+        <div class="book-card"><b>IL PARÒN DELL’AMIANTO</b><br/>Tiene sequestrato il disco “Enter the Void” dentro il SUV Blindato al Capannone Nord.</div>
       </div>
     `;
   }
@@ -819,6 +833,7 @@ export class GameHUD {
     reason: 'victory' | 'dead',
     username = 'BOCIA'
   ): void {
+    this.stopRewardAudio();
     this.showPlayHUD(false);
     this.bookOverlayEl.style.display = 'none';
     this.endScreen.style.display = 'flex';

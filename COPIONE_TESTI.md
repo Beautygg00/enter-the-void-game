@@ -22,26 +22,26 @@
 - **Chi parla:** `NO LABEL (CONSELVE)`
 
 - **`[A1-INTRO-1]`** (`voiceId: nolabel_intro_1`)
-  > "Benvenuto a Conselve, bocia. C’è un casino grosso: il Paron dell’Amianto e gli sbirri ci hanno sequestrato il disco di Enter the Void. Così non può uscire!"
+  > "Benvenuto a Conselve, man. C’è un casino grosso: il Paròn dell’Amianto e gli sbirri ci hanno sequestrato il disco di Enter the Void. Così non può uscire!"
 - **`[A1-INTRO-2]`** (`voiceId: nolabel_intro_2`)
-  > "Prendi questo Libro Nero PAE [TAB]. Prima svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!"
+  > "Prima cosa: prendi il Libro Nero PAE [TAB]. Poi svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!"
 
 ---
 
-#### Scena 1.1 — NO LABEL (Carlo) sotto i portici
-- **Dove / Quando scatta:** parlando con `No Label (Carlo)` con `[E]` vicino al synth sotto i portici (Atto 1).
+#### Scena 1.1 — NO LABEL sotto i portici
+- **Dove / Quando scatta:** parlando con `No Label` con `[E]` vicino al synth sotto i portici (Atto 1).
 - **Chi parla:** `NO LABEL`
 
 **Prima interazione** *(Effetto / Note: regala `+6` colpi Beretta e `+1` Spritz in tasca)*
 - **`[A1-NOLABEL-1]`** (`voiceId: nolabel_act1_1`)
-  > "Patrizia Artengo Edizioni. L’immensa vacuità dell’entroterra veneto tradotta in suono."
+  > "L’immensa vacuità dell’entroterra veneto tradotta in suono: ecco quello che faccio."
 - **`[A1-NOLABEL-2A]`** (`voiceId: nolabel_act1_2`)
-  > "Appena sgancio le strumentali qui trema la Bassa. Intanto bevi, calcia i paroni e spacca tutto. Daghe."
+  > "Tu adesso bevi, calcia i paroni e spacca tutto. Bella man."
 
 **Interazioni successive** *(dalla seconda volta in poi; non dà altri regali)*
 - Ripete **`[A1-NOLABEL-1]`** (`voiceId: nolabel_act1_1`), poi:
 - **`[A1-NOLABEL-2B]`** *(nessun `voiceId`)*
-  > "Nessuna autorità eccetto la mamma. Spacca i cartelli sulla Noalese."
+  > "Quando sgancio le strumentali trema la Bassa."
 
 ---
 
@@ -51,15 +51,15 @@
 
 **Prima di aver fritto tutti e 2 gli Autovelox**
 - **`[A1-MERDAVIC-1]`** (`voiceId: merdavic_1`)
-  > "Mollo tutto e vado a vivere con gli elfi. Conselve stasera hitta malissimo."
+  > "Conselve stasera hitta malissimo."
 - **`[A1-MERDAVIC-2]`** (`voiceId: merdavic_2`)
-  > "Vedi quei due autovelox su Via Roma? Fleximan c’ha la nostra stessa luce negli occhi. Piscia forte, frate."
+  > "Vedi quei due autovelox su Via Roma? Piscia forte, frate."
 
 **Dopo aver fritto 2/2 Autovelox**
 - **`[A1-MERDAVIC-DONE-1]`** (`voiceId: merdavic_done`)
-  > "Due su due fritti con la vescica! Fleximan c’ha la nostra stessa luce negli occhi."
+  > "Due su due fritti con la vescica! Fleximan c’ha la tua stessa luce negli occhi."
 - **`[A1-MERDAVIC-DONE-2]`** *(nessun `voiceId`)*
-  > "Mollo tutto e vado a vivere con gli elfi. Passa da La Serte davanti al Supermercato."
+  > "Ora mollo tutto e vado a vivere con gli elfi. Tu passa da La Serte davanti al Supermercato."
 
 ---
 
@@ -71,12 +71,12 @@
 - **`[A1-MATTEO-1]`** (`voiceId: matteo_1`)
   > "Vecchio, sono anestetizzato dal contatto con l’interfaccia. Passa uno Spritz che entriamo nel void."
 - **`[A1-MATTEO-2A]`** (`voiceId: matteo_2`)
-  > "Tieni 12 colpi e un Campari. Ti taglio la frutta e la mia gentilezza contrasta l’eteropessimismo."
+  > "Tieni 12 colpi e un Campari. Hai mai visto “Fino all’ultimo respiro” di Godard??"
 
 **Interazioni successive** *(dalla seconda volta in poi; non dà altri regali)*
 - Ripete **`[A1-MATTEO-1]`** (`voiceId: matteo_1`), poi:
 - **`[A1-MATTEO-2B]`** *(nessun `voiceId`)*
-  > "Ci si diverte solo con la fika, scritto con la K. Ci vediamo al Supermercato."
+  > "Yo bella man! Ci vediamo al Supermercato."
 
 ---
 
@@ -88,7 +88,7 @@
 - **`[A1-MARITAN-1]`** (`voiceId: maritan_1`)
   > "Veneto d’acciaio, gente sveglia senza modestia! Taci bocia, prendi sto bastone che ci sono i cani, boia zio man!"
 - **`[A1-MARITAN-2]`** (`voiceId: maritan_2`)
-  > "E se ti scappa, piscia sopra al Comune e sui SUV dei paroni. Scrantch!"
+  > "E se ti scappa, piscia sopra al Comune e sui SUV dei paroni. Stronk!"
 
 ---
 
@@ -98,7 +98,7 @@
 
 **Prima del completamento obiettivi Atto 1** *(mancano ancora Spritz `2/2`, Autovelox `2/2` o ostili `4/4`)*
 - **`[A1-LASERTE-WAIT-1]`** (`voiceId: laserte_act1_wait`)
-  > "I’M ABOCIA. Lo sbirro qua dietro s’è comprato il Ferrari guidato da Michelle Hunziker."
+  > "Lo sai che lo sbirro qua dietro s’è comprato il Ferrari coi soldi della coca? La voce dice che l’auto fu guidata anche da Michelle Hunziker."
 - **`[A1-LASERTE-WAIT-2]`** *(nessun `voiceId`)*
   > "Finisci il giro in piazza che poi entriamo al Supermercato Ciano."
 
@@ -146,7 +146,7 @@
 - **Chi parla:** `NO LABEL (VIA RADIO)`
 
 - **`[A3-INTRO-1]`** (`voiceId: nolabel_act3_1`)
-  > "Sei nei campi verso il Capannone dell’Amianto! Il Paron ha blindato il SUV con dentro il disco di Enter the Void."
+  > "Sei nei campi verso il Capannone dell’Amianto! Il Paròn ha blindato il SUV con dentro il disco di Enter the Void."
 - **`[A3-INTRO-2]`** (`voiceId: nolabel_act3_2`)
   > "Manda in corto gli scudi col piscio [F] o fai saltare i fusti d’amianto. Riprendiamoci il disco!"
 
@@ -158,18 +158,18 @@
 - **Effetto / Note:** attiva flash `MIDORI SOVIETICA`, effetto grafico Xerox e riproduce la sporca vocale `STRONKKK`.
 
 - **`[A3-MIDORI-1]`** (`voiceId: midori_1`)
-  > "Caschetto, New Rock e Xanax nella nebbia... il Paron tiene il disco là dentro nel capannone."
+  > "Sono venuta da Leningrado fino a qui per l’uscita di “Enter the Void”… ma il Paròn tiene il disco sigillato là dentro al capannone."
 - **`[A3-MIDORI-2]`** (`voiceId: midori_2`)
-  > "Buttali giù gli scudi col piscio o coi fusti d’amianto. Finiscilo, bocia."
+  > "Buttagli giù gli scudi col piscio o coi fusti d’amianto. Finiscilo man, e dacci il tape."
 
 ---
 
-#### Scena 3.2 — NO LABEL (Carlo) all’ingresso del Capannone
-- **Dove / Quando scatta:** parlando con `No Label (Carlo)` con `[E]` al cancello d’ingresso del Capannone (Atto 3).
+#### Scena 3.2 — NO LABEL all’ingresso del Capannone
+- **Dove / Quando scatta:** parlando con `No Label` con `[E]` al cancello d’ingresso del Capannone (Atto 3).
 - **Chi parla:** `NO LABEL`
 
 - **`[A3-NOLABEL-1]`** (`voiceId: nolabel_act3_1`)
-  > "Daghe bocia! Il Paron è là dentro col SUV blindato."
+  > "Leggenda!! Il Paròn è là dentro col SUV blindato. Mi ha chiuso qua fuori a fare un dj set."
 - **`[A3-NOLABEL-2]`** (`voiceId: nolabel_act3_2`)
   > "Manda in corto gli scudi col piscio [F] o spara ai fusti d’amianto e riprendiamoci Enter the Void!"
 
@@ -186,18 +186,18 @@ Fonte: `src/ui/hud.ts` — visibile in qualsiasi momento premendo `[TAB]` (o bot
 - **`[BOOK-MISSION]`**: `MISSIONE ATTUALE — {titolo atto}` *(elenca gli obiettivi correnti con `[OK]` o `[ ]`)*
 
 ### Le 6 Schede Personaggio
-- **`[BOOK-CARD-NOLABEL]`** — Titolo: `NO LABEL (CARLO)`
-  > `Produttore di Cyberpadania e fondatore PAE. Ti ha messo in mano il fascicolo sotto i portici di Conselve.`
+- **`[BOOK-CARD-NOLABEL]`** — Titolo: `NO LABEL`
+  > `Produttore di Veneto d’Acciaio, Cyberpadania e fondatore di Patrizia Artengo Edizioni. Ti ha messo in mano il fascicolo sotto i portici di Conselve.`
 - **`[BOOK-CARD-LASERTE]`** — Titolo: `LA SERTE`
-  > `Veneto d’Acciaio / Amianto-PFAS. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].`
+  > `Veneto d’Acciaio, ha un legame controverso col paròn dell’amianto. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].`
 - **`[BOOK-CARD-MATTEO]`** — Titolo: `SICKMATTEO665½`
-  > `Bologna-PD. Occhialini ovali, cargo, Salomon. Dice che la sua gentilezza contrasta l’eteropessimismo.`
+  > `La costola bolognese di Veneto d’Acciaio. Occhialini ovali, cargo, Salomon. La sua gentilezza contrasta l’eteropessimismo.`
 - **`[BOOK-CARD-MERDAVIC]`** — Titolo: `JOAQUIM MERDAVIC`
-  > `Strategia della Tensione e odio per gli autovelox su Via Roma. Tifa Fleximan.`
+  > `Grezzo liricista contemporaneo, unico membro di Veneto d’Acciaio riemigrato in Lombardia. Tifa Fleximan.`
 - **`[BOOK-CARD-MARITAN]`** — Titolo: `EL VECIO MARITAN`
   > `Custode dei campi veneti col bastone contro i cani randagi.`
-- **`[BOOK-CARD-PARON]`** — Titolo: `IL PARON DELL’AMIANTO`
-  > `Tiene sequestrato il disco Enter the Void dentro il SUV Blindato al Capannone Nord.`
+- **`[BOOK-CARD-PARON]`** — Titolo: `IL PARÒN DELL’AMIANTO`
+  > `Tiene sequestrato il disco “Enter the Void” dentro il SUV Blindato al Capannone Nord.`
 
 ---
 
@@ -206,16 +206,16 @@ Fonte: `src/ui/hud.ts` — visibile in qualsiasi momento premendo `[TAB]` (o bot
 Fonti: `index.html`, `public/manifest.webmanifest`, `src/ui/hud.ts`, `src/main.ts`.
 
 ### Titolo pagina & Metadati PWA
-- **`[META-TITLE]`** (`index.html`): `ENTER THE VOID — Conselve Bootleg`
-- **`[META-PWA-NAME]`** (`manifest.webmanifest`): `ENTER THE VOID — Conselve Bootleg`
-- **`[META-PWA-SHORT]`** (`manifest.webmanifest`): `ENTER THE VOID`
+- **`[META-TITLE]`** (`index.html`): `THE VOID ENTER — Conselve Bootleg`
+- **`[META-PWA-NAME]`** (`manifest.webmanifest`): `THE VOID ENTER — Conselve Bootleg`
+- **`[META-PWA-SHORT]`** (`manifest.webmanifest`): `THE VOID ENTER`
 - **`[META-PWA-DESC]`** (`manifest.webmanifest`): `Patrizia Artengo Edizioni — 3-Act PS1/PS2 Arcade FPS`
 
 ### Schermata Iniziale (Boot / Menu Principale)
-- **`[BOOT-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI`
-- **`[BOOT-TITLE]`**: `ENTER THE VOID` / `CONSELVE BOOTLEG`
+- **`[BOOT-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI PRESENTA`
+- **`[BOOT-TITLE]`**: `THE VOID ENTER` / `CONSELVE BOOTLEG`
 - **`[BOOT-QUOTE]`**:
-  > `“IL PARON DELL’AMIANTO HA SEQUESTRATO IL DISCO ENTER THE VOID A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”`
+  > `“IL PARÒN DELL’AMIANTO HA SEQUESTRATO IL DISCO “ENTER THE VOID” A CONSELVE. BEVI SPRITZ, FAI DEGRADO E RIPRENDITELO.”`
 - **Legenda comandi (8 voci):**
   - `[BOOT-CTRL-1]`: `WASD` — `Muovi il bocia`
   - `[BOOT-CTRL-2]`: `Mouse / Frecce` — `Guarda`
@@ -245,7 +245,7 @@ Fonti: `index.html`, `public/manifest.webmanifest`, `src/ui/hud.ts`, `src/main.t
 
 ### Menu Pausa (`[P]` o `[ESC]`)
 - **`[PAUSE-KICKER]`**: `PATRIZIA ARTENGO EDIZIONI`
-- **`[PAUSE-TITLE]`**: `PAUSA // ENTER THE VOID`
+- **`[PAUSE-TITLE]`**: `PAUSA // [PART011]`
 - **`[PAUSE-BTN-RESUME]`**: `RIPRENDI PARTITA`
 - **`[PAUSE-BTN-RESTART]`**: `RICOMINCIA ATTO`
 - **`[PAUSE-BTN-MENU]`**: `TORNA AL MENU PRINCIPALE`
@@ -348,16 +348,16 @@ Fonti: `level1Conselve.ts`, `level2Supermercato.ts`, `level3Capannone.ts`, `char
 ### Targhette NPC (`name` in alto sopra la testa & `roleTag` interno)
 - `Joaquim Merdavic` (`PROD / PUNK / MILANO-PD`) — Atto 1
 - `sickMatteo665½` (`ENTER THE VOID / BOLOGNA-PD`) — Atto 1
-- `No Label (Carlo)` (`PAE / CYBERPADANIA` in Atto 1 · `CYBERPADANIA / BOSS GATE` in Atto 3)
+- `No Label` (`PAE / CYBERPADANIA` in Atto 1 · `CYBERPADANIA / LIVE DJ SET` in Atto 3)
 - `La Serte` (`VENETO D’ACCIAIO / AMIANTO` in Atto 1 · `MANHUNT 2 / SUPERMERCATO` in Atto 2)
 - `El vecio Maritan` (`VENETO D’ACCIAIO`) — Atto 1
-- `Midori Sovietica` (`RED FLAG / CASCHETTO`) — Atto 3
+- `Midori Sovietica` (`COLTELLO IN TASCA`) — Atto 3
 
 ### Nomi Nemici, Boss e Target Elettrici
 - **Nemici Atto 1:** `Sbirro di Paese #1`, `Sbirro di Paese #2`, `Piccolo Imprenditore #1`, `Piccolo Imprenditore #2`, `Cane Randagio dei Campi #1`, `Cane Randagio dei Campi #2`
 - **Nemici Atto 2:** `Guardia Giurata #1`, `Guardia Giurata #2`, `Guardia Giurata #3`, `Cliente Zombie #1`, `Cliente Zombie #2`, `Cliente Zombie #3`
 - **Nemici Atto 3:** `Cane dei Campi #1`, `Cane dei Campi #2`
-- **Boss Atto 3:** `IL PARON DELL’AMIANTO // SUV BLINDATO`
+- **Boss Atto 3:** `IL PARÒN DELL’AMIANTO // SUV BLINDATO`
 - **Target elettrici (piscio):** `Autovelox Via Roma #1`, `Autovelox Via Roma #2` *(Atto 1)* · `Cassa Elettrica #1`, `Cassa Elettrica #2` *(Atto 2)*
 
 ---
@@ -368,16 +368,16 @@ Fonti: `main.ts`, `hud.ts`, `mobileControls.ts`, `level1Conselve.ts`, `level2Sup
 
 ### Parole Flash a tutto schermo (`triggerFlash`)
 - **Pool casuale su uccisioni e colpi (`FLASH_WORDS` in `main.ts`):**
-  `BOIA ZIO MAN` · `SCRANTCH` · `HITTA MALISSIMO` · `FIKA` · `NATURALMENTE` · `DIOCAN` · `I'M ABOCIA` · `FLEXIMAN` · `DAGHE` · `ENTER THE VOID`
+  `BOIA ZIO MAN` · `STRONK` · `HITTA MALISSIMO` · `FIKA` · `NATURALMENTE` · `DIOCAN` · `I'M ABOCIA` · `FLEXIMAN` · `DAGHE` · `ENTER THE VOID`
 - **Parole Flash fisse su eventi specifici:**
   - `CONSELVE` / `MANHUNT 2` / `SIAMO IN FALLOUT` — avvio Atto 1 / Atto 2 / Atto 3 (o cambio atto)
   - `MIDORI SOVIETICA` — dialogo con Midori Sovietica (Atto 3)
   - `ENTER THE VOID` — primo Spritz bevuto; distruzione Boss SUV Blindato
   - `DAGHE` — dal secondo Spritz bevuto in poi
   - `NESSUNA AUTORITA` — piscio sulla facciata del Municipio (Atto 1)
-  - `MANHUNT 2` — piscio su un SUV del Paron (Atto 1)
-  - `BOIA ZIO MAN` — allarme/vetro SUV Paron rotto; nemici uccisi da esplosione fusto amianto, scarica elettrica o carrello lanciato
-  - `SCRANTCH` — bottiglie rotte in piazza; cartelli stradali abbattuti; calcio a nemico (spintone); carrello lanciato / distrutto; nemico scivolato sul piscio
+  - `MANHUNT 2` — piscio su un SUV del Paròn (Atto 1)
+  - `BOIA ZIO MAN` — allarme/vetro SUV Paròn rotto; nemici uccisi da esplosione fusto amianto, scarica elettrica o carrello lanciato
+  - `STRONK` — bottiglie rotte in piazza; cartelli stradali abbattuti; calcio a nemico (spintone); carrello lanciato / distrutto; nemico scivolato sul piscio
   - `FIKA` — bottiglie rotte nelle corsie del Supermercato; cassa elettrica fritta in Atto 2
   - `FLEXIMAN` — autovelox fritto in Atto 1
   - `SIAMO IN FALLOUT` — fusto d’amianto esploso in Atto 3

@@ -663,7 +663,7 @@ export function buildLevel1Conselve(
       kind: 'bottle',
       label: 'VETRI ROTTI',
       points: 45,
-      flashWord: 'SCRANTCH',
+      flashWord: 'STRONK',
       position: new THREE.Vector3(tx + 0.22, 0.86, tz + 0.1),
       radius: 0.4,
       height: 0.55,
@@ -694,7 +694,7 @@ export function buildLevel1Conselve(
       kind: 'bottle',
       label: 'BOTTIGLIA ESPLOSA',
       points: 45,
-      flashWord: 'SCRANTCH',
+      flashWord: 'STRONK',
       position: new THREE.Vector3(bx, 0.7, bz),
       radius: 0.45,
       height: 0.55,
@@ -731,7 +731,7 @@ export function buildLevel1Conselve(
       kind: 'sign',
       label: `CARTELLO ${rs.label}`,
       points: 100,
-      flashWord: 'SCRANTCH',
+      flashWord: 'STRONK',
       position: new THREE.Vector3(rs.x, 0, rs.z),
       radius: 0.7,
       height: 2.5,
@@ -965,12 +965,12 @@ export function buildLevel1Conselve(
               speaker: 'JOAQUIM MERDAVIC',
               color: '#e06438',
               voiceId: 'merdavic_done',
-              text: 'Due su due fritti con la vescica! Fleximan c’ha la nostra stessa luce negli occhi.',
+              text: 'Due su due fritti con la vescica! Fleximan c’ha la tua stessa luce negli occhi.',
             },
             {
               speaker: 'JOAQUIM MERDAVIC',
               color: '#e06438',
-              text: 'Mollo tutto e vado a vivere con gli elfi. Passa da La Serte davanti al Supermercato.',
+              text: 'Ora mollo tutto e vado a vivere con gli elfi. Tu passa da La Serte davanti al Supermercato.',
             },
           ];
         }
@@ -979,13 +979,13 @@ export function buildLevel1Conselve(
             speaker: 'JOAQUIM MERDAVIC',
             color: '#e06438',
             voiceId: 'merdavic_1',
-            text: 'Mollo tutto e vado a vivere con gli elfi. Conselve stasera hitta malissimo.',
+            text: 'Conselve stasera hitta malissimo.',
           },
           {
             speaker: 'JOAQUIM MERDAVIC',
             color: '#e06438',
             voiceId: 'merdavic_2',
-            text: 'Vedi quei due autovelox su Via Roma? Fleximan c’ha la nostra stessa luce negli occhi. Piscia forte, frate.',
+            text: 'Vedi quei due autovelox su Via Roma? Piscia forte, frate.',
           },
         ];
       },
@@ -1027,8 +1027,8 @@ export function buildLevel1Conselve(
             color: '#66f2ff',
             voiceId: bonus ? 'matteo_2' : undefined,
             text: bonus
-              ? 'Tieni 12 colpi e un Campari. Ti taglio la frutta e la mia gentilezza contrasta l’eteropessimismo.'
-              : 'Ci si diverte solo con la fika, scritto con la K. Ci vediamo al Supermercato.',
+              ? 'Tieni 12 colpi e un Campari. Hai mai visto “Fino all’ultimo respiro” di Godard??'
+              : 'Yo bella man! Ci vediamo al Supermercato.',
           },
         ];
       },
@@ -1061,15 +1061,15 @@ export function buildLevel1Conselve(
             speaker: 'NO LABEL',
             color: '#d4af37',
             voiceId: 'nolabel_act1_1',
-            text: 'Patrizia Artengo Edizioni. L’immensa vacuità dell’entroterra veneto tradotta in suono.',
+            text: 'L’immensa vacuità dell’entroterra veneto tradotta in suono: ecco quello che faccio.',
           },
           {
             speaker: 'NO LABEL',
             color: '#d4af37',
             voiceId: bonus ? 'nolabel_act1_2' : undefined,
             text: bonus
-              ? 'Appena sgancio le strumentali qui trema la Bassa. Intanto bevi, calcia i paroni e spacca tutto. Daghe.'
-              : 'Nessuna autorità eccetto la mamma. Spacca i cartelli sulla Noalese.',
+              ? 'Tu adesso bevi, calcia i paroni e spacca tutto. Bella man.'
+              : 'Quando sgancio le strumentali trema la Bassa.',
           },
         ];
       },
@@ -1115,7 +1115,7 @@ export function buildLevel1Conselve(
             speaker: 'LA SERTE',
             color: '#ff3b4e',
             voiceId: 'laserte_act1_wait',
-            text: 'I’M ABOCIA. Lo sbirro qua dietro s’è comprato il Ferrari guidato da Michelle Hunziker.',
+            text: 'Lo sai che lo sbirro qua dietro s’è comprato il Ferrari coi soldi della coca? La voce dice che l’auto fu guidata anche da Michelle Hunziker.',
           },
           {
             speaker: 'LA SERTE',
@@ -1156,7 +1156,7 @@ export function buildLevel1Conselve(
           color: '#e5d4a1',
           voiceId: 'maritan_2',
           portraitUrl: 'assets/textures/faces/maritan.jpg',
-          text: 'E se ti scappa, piscia sopra al Comune e sui SUV dei paroni. Scrantch!',
+          text: 'E se ti scappa, piscia sopra al Comune e sui SUV dei paroni. Stronk!',
         },
       ],
     },
@@ -1306,13 +1306,13 @@ export function buildLevel1Conselve(
       speaker: 'NO LABEL (CONSELVE)',
       color: '#d4af37',
       voiceId: 'nolabel_intro_1',
-      text: 'Benvenuto a Conselve, bocia. C’è un casino grosso: il Paron dell’Amianto e gli sbirri ci hanno sequestrato il disco di Enter the Void. Così non può uscire!',
+      text: 'Benvenuto a Conselve, man. C’è un casino grosso: il Paròn dell’Amianto e gli sbirri ci hanno sequestrato il disco di Enter the Void. Così non può uscire!',
     },
     {
       speaker: 'NO LABEL (CONSELVE)',
       color: '#d4af37',
       voiceId: 'nolabel_intro_2',
-      text: 'Prendi questo Libro Nero PAE [TAB]. Prima svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!',
+      text: 'Prima cosa: prendi il Libro Nero PAE [TAB]. Poi svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!',
     },
   ];
 

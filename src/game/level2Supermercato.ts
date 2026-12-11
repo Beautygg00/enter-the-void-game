@@ -281,7 +281,7 @@ export function buildLevel2Supermercato(
       kind: 'cart',
       label: 'CARRELLO IN FACCIA',
       points: 180,
-      flashWord: 'SCRANTCH',
+      flashWord: 'STRONK',
       position: new THREE.Vector3(kx, 0, kz),
       radius: 0.75,
       height: 1.1,

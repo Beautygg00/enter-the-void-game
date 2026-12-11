@@ -427,7 +427,7 @@ export function buildLevel3Capannone(
   npcs.push({
     id: 'midori',
     name: 'Midori Sovietica',
-    roleTag: 'RED FLAG / CASCHETTO',
+    roleTag: 'COLTELLO IN TASCA',
     color: '#ff66cc',
     position: new THREE.Vector3(-4.5, 0, 22),
     mesh: midoriRig.group,
@@ -440,13 +440,13 @@ export function buildLevel3Capannone(
           speaker: 'MIDORI SOVIETICA',
           color: '#ff66cc',
           voiceId: 'midori_1',
-          text: 'Caschetto, New Rock e Xanax nella nebbia... il Paron tiene il disco là dentro nel capannone.',
+          text: 'Sono venuta da Leningrado fino a qui per l’uscita di “Enter the Void”… ma il Paròn tiene il disco sigillato là dentro al capannone.',
         },
         {
           speaker: 'MIDORI SOVIETICA',
           color: '#ff66cc',
           voiceId: 'midori_2',
-          text: 'Buttali giù gli scudi col piscio o coi fusti d’amianto. Finiscilo, bocia.',
+          text: 'Buttagli giù gli scudi col piscio o coi fusti d’amianto. Finiscilo man, e dacci il tape.',
         },
       ];
     },
@@ -500,7 +500,7 @@ export function buildLevel3Capannone(
         speaker: 'NO LABEL',
         color: '#d4af37',
         voiceId: 'nolabel_act3_1',
-        text: 'Daghe bocia! Il Paron è là dentro col SUV blindato.',
+        text: 'Leggenda!! Il Paròn è là dentro col SUV blindato. Mi ha chiuso qua fuori a fare un dj set.',
       },
       {
         speaker: 'NO LABEL',
@@ -548,7 +548,7 @@ export function buildLevel3Capannone(
   scene.add(bossGroup);
 
   const boss: BossEntity = {
-    name: 'IL PARON DELL’AMIANTO // SUV BLINDATO',
+    name: 'IL PARÒN DELL’AMIANTO // SUV BLINDATO',
     position: new THREE.Vector3(0, 0, -21),
     hp: 450,
     maxHp: 450,
@@ -645,7 +645,7 @@ export function buildLevel3Capannone(
         speaker: 'NO LABEL (VIA RADIO)',
         color: '#d4af37',
         voiceId: 'nolabel_act3_1',
-        text: 'Sei nei campi verso il Capannone dell’Amianto! Il Paron ha blindato il SUV con dentro il disco di Enter the Void.',
+        text: 'Sei nei campi verso il Capannone dell’Amianto! Il Paròn ha blindato il SUV con dentro il disco di Enter the Void.',
       },
       {
         speaker: 'NO LABEL (VIA RADIO)',
