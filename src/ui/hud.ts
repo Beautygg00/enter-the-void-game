@@ -942,6 +942,14 @@ export class GameHUD {
       `;
       const audioEl = this.rewardBodyEl.querySelector<HTMLAudioElement>('#reward-audio');
       audioEl?.addEventListener('play', onRewardPlay);
+    } else if (result.online && result.rewardReady && !fullRun) {
+      this.rewardBodyEl.innerHTML = `
+        <div><b>Premio non sbloccato:</b> completa i 3 Atti di fila partendo dall'Atto 1, senza usare "ricomincia atto".</div>
+      `;
+    } else if (result.online && result.rewardReady) {
+      this.rewardBodyEl.innerHTML = `
+        <div>Il server non ha rilasciato il link della traccia premio. Riprova più tardi.</div>
+      `;
     } else if (result.online) {
       this.rewardBodyEl.innerHTML = `
         <div><b>Accesso premio verificato!</b> Server Cloudflare connesso, ma la traccia MP3 non è ancora stata caricata su KV (<code>reward-track.mp3</code>).</div>
