@@ -184,7 +184,7 @@ export class PeeSystem {
       // Autovelox hit -> short-circuit & explode!
       if (!remove) {
         for (const av of autoveloxes) {
-          if (av.destroyed) continue;
+          if (av.destroyed || av.enabled === false) continue;
           const dx = d.pos.x - av.position.x;
           const dz = d.pos.z - av.position.z;
           if (dx * dx + dz * dz < (av.radius + 0.35) ** 2 && d.pos.y <= av.height + 0.3) {
@@ -248,7 +248,7 @@ export class PeeSystem {
       }
 
       // Boss shield short-circuit!
-      if (!remove && boss && boss.state === 'active' && boss.shield > 0) {
+      if (!remove && boss && boss.state === 'active' && boss.shield > 0 && !boss.blackoutActive) {
         const dx = d.pos.x - boss.position.x;
         const dz = d.pos.z - boss.position.z;
         if (dx * dx + dz * dz < (boss.radius + 0.6) ** 2 && d.pos.y <= boss.height + 0.5) {
@@ -256,6 +256,7 @@ export class PeeSystem {
           boss.shield = Math.max(0, boss.shield - 4.5);
           if (boss.shield <= 0) {
             boss.state = 'staggered';
+            boss.staggerDamageTaken = 0;
             boss.shieldDownUntil = elapsed + 5.5;
             events.bossShieldBroken = true;
           }

@@ -23,6 +23,10 @@
     "file": "suv-paron.glb",
     "scale": 1.0
   },
+  "paron-boss": {
+    "file": "paron-boss.glb",
+    "scale": 1.15
+  },
   "car-01": {
     "file": "cars/car-01.glb",
     "scale": 1.0

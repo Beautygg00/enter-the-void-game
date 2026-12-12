@@ -11,7 +11,7 @@ interface ModelManifest {
   };
 }
 
-const ACT3_ONLY_KEYS = new Set(['midori', 'suv-paron']);
+const ACT3_ONLY_KEYS = new Set(['midori', 'suv-paron', 'paron-boss']);
 
 export type ModelProgressCallback = (loaded: number, total: number, key: string) => void;
 

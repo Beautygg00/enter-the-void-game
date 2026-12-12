@@ -146,6 +146,7 @@ export interface AutoveloxEntity {
   height: number;
   shortCircuit: number; // 0..1
   destroyed: boolean;
+  enabled?: boolean;
   mesh: THREE.Group;
   sparkLight: THREE.PointLight;
   beacon?: THREE.Mesh;
@@ -171,7 +172,13 @@ export interface BossEntity {
   shield: number;
   maxShield: number;
   shieldDownUntil: number;
-  state: 'active' | 'staggered' | 'dead';
+  state: 'active' | 'staggered' | 'wreck' | 'dead';
+  phase: 1 | 2;
+  blackoutActive: boolean;
+  blackoutCleared: boolean;
+  staggerDamageTaken: number;
+  staggerDamageCap: number;
+  telegraphTimer: number;
   attackCooldown: number;
   chargeCooldown: number;
   chargeDir: THREE.Vector3;
@@ -179,6 +186,7 @@ export interface BossEntity {
   hitFlashUntil: number;
   mesh: THREE.Group;
   shieldMesh: THREE.Mesh;
+  headlightsGroup?: THREE.Group;
   radius: number;
   height: number;
 }
@@ -222,5 +230,7 @@ export interface GameLevel {
   spawnExplosion: (pos: THREE.Vector3, color?: number) => void;
   spawnGlassBurst: (pos: THREE.Vector3, color?: number) => void;
   spawnPickup: (kind: 'spritz' | 'ammo' | 'shotgun_ammo', pos: THREE.Vector3) => void;
+  setBlackout?: (active: boolean) => void;
+  spawnParonBoss?: (origin: THREE.Vector3) => EnemyEntity;
   updateEffects: (dt: number, elapsed: number) => void;
 }

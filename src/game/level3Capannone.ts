@@ -12,6 +12,7 @@ import {
   type SparkBurst,
 } from './levelHelpers';
 import type {
+  AutoveloxEntity,
   BossEntity,
   ColliderBox,
   DestructibleProp,
@@ -142,6 +143,7 @@ function makeDJBooth(): {
 function makeBossSUV(models: ModelRegistry): {
   group: THREE.Group;
   shieldMesh: THREE.Mesh;
+  headlightsGroup: THREE.Group;
 } {
   const g = new THREE.Group();
   const hull = new THREE.Group();
@@ -194,8 +196,32 @@ function makeBossSUV(models: ModelRegistry): {
   );
   shieldMesh.position.y = 1.7;
 
-  g.add(hull, shieldMesh, makeBlobShadow(4.4));
-  return { group: g, shieldMesh };
+  const headlightsGroup = new THREE.Group();
+  const lensMat = createPS1Material({ color: 0xffffdd, emissive: 0xffffaa, unlit: true });
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0xfff2b2,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const coneGeo = new THREE.CylinderGeometry(0.28, 2.6, 13, 10, 1, true);
+  for (const lx of [-1.35, 1.35]) {
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.16), lensMat);
+    lens.position.set(lx, 1.3, 3.95);
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(lx, 1.15, 10.4);
+    headlightsGroup.add(lens, cone);
+  }
+  const headlightBeam = new THREE.PointLight(0xfff0bb, 30, 22, 1.25);
+  headlightBeam.position.set(0, 1.5, 7.5);
+  headlightsGroup.add(headlightBeam);
+  headlightsGroup.visible = false;
+
+  g.add(hull, shieldMesh, headlightsGroup, makeBlobShadow(4.4));
+  return { group: g, shieldMesh, headlightsGroup };
 }
 
 export function buildLevel3Capannone(
@@ -219,6 +245,7 @@ export function buildLevel3Capannone(
   const enemies: EnemyEntity[] = [];
   const enemyRigs = new Map<string, PS1HumanoidRig>();
   const pickups: PickupEntity[] = [];
+  const autoveloxes: AutoveloxEntity[] = [];
   const destructibles: DestructibleProp[] = [];
   const bursts: SparkBurst[] = [];
 
@@ -315,6 +342,7 @@ export function buildLevel3Capannone(
   scene.add(whBanner);
 
   // Industrial red + toxic green lights inside Capannone
+  const whLights: THREE.PointLight[] = [];
   for (const [lx, lz, col] of [
     [-12, -10, 0x33ff66],
     [12, -10, 0xff4422],
@@ -323,7 +351,47 @@ export function buildLevel3Capannone(
     const pl = new THREE.PointLight(col, 24, 30, 1.2);
     pl.position.set(lx, 6.8, lz);
     scene.add(pl);
+    whLights.push(pl);
   }
+
+  // 2 Electrical Panels on warehouse walls (activated during Phase 2 Blackout)
+  const panelMat = createPS1Material({ color: 0x343a40 });
+  const panelFaceMat = createPS1Material({ color: 0xdd3311, emissive: 0x441100, unlit: true });
+  const beaconMat = createPS1Material({ color: 0xff2200, unlit: true });
+  (
+    [
+      { id: 'panel-west', name: 'Quadro Elettrico Ovest', x: -24.2, z: -16, side: 1 },
+      { id: 'panel-east', name: 'Quadro Elettrico Est', x: 24.2, z: -16, side: -1 },
+    ] as const
+  ).forEach((pd) => {
+    const pGroup = new THREE.Group();
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 1.3), panelMat);
+    cabinet.position.y = 1.1;
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.8), panelFaceMat);
+    face.position.set(pd.side * 0.42, 1.2, 0);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), beaconMat);
+    beacon.position.set(pd.side * 0.2, 2.25, 0);
+    beacon.visible = false;
+    const sparkLight = new THREE.PointLight(0xff4411, 0, 14, 1.2);
+    sparkLight.position.set(pd.side * 0.7, 1.6, 0);
+    pGroup.add(cabinet, face, beacon, sparkLight);
+    pGroup.position.set(pd.x, 0, pd.z);
+    scene.add(pGroup);
+
+    autoveloxes.push({
+      id: pd.id,
+      name: pd.name,
+      position: new THREE.Vector3(pd.x, 0, pd.z),
+      radius: 1.0,
+      height: 2.2,
+      shortCircuit: 0,
+      destroyed: false,
+      enabled: false,
+      mesh: pGroup,
+      sparkLight,
+      beacon,
+    });
+  });
 
   // Stacked glowing CRT screens inside warehouse (TeleConselve / Schermo video frames)
   const screenTex1 = loadPS1Texture('assets/existing/frames/schermo.jpg', 1, 1);
@@ -543,19 +611,25 @@ export function buildLevel3Capannone(
   });
 
   // BOSS: Il Paron dell'Amianto (SUV Blindato Mecha)
-  const { group: bossGroup, shieldMesh } = makeBossSUV(models);
+  const { group: bossGroup, shieldMesh, headlightsGroup } = makeBossSUV(models);
   bossGroup.position.set(0, 0, -21);
   scene.add(bossGroup);
 
   const boss: BossEntity = {
     name: 'IL PARÒN DELL’AMIANTO // SUV BLINDATO',
     position: new THREE.Vector3(0, 0, -21),
-    hp: 450,
-    maxHp: 450,
+    hp: 340,
+    maxHp: 340,
     shield: 100,
     maxShield: 100,
     shieldDownUntil: 0,
     state: 'active',
+    phase: 1,
+    blackoutActive: false,
+    blackoutCleared: false,
+    staggerDamageTaken: 0,
+    staggerDamageCap: 175,
+    telegraphTimer: 0,
     attackCooldown: 2.0,
     chargeCooldown: 6.5,
     chargeDir: new THREE.Vector3(0, 0, 1),
@@ -563,6 +637,7 @@ export function buildLevel3Capannone(
     hitFlashUntil: 0,
     mesh: bossGroup,
     shieldMesh,
+    headlightsGroup,
     radius: 3.4,
     height: 3.4,
   };
@@ -593,6 +668,179 @@ export function buildLevel3Capannone(
     models
   );
 
+  let blackoutExtrasSpawned = false;
+  const setBlackout = (active: boolean): void => {
+    if (active) {
+      scene.background = new THREE.Color(0x06090d);
+      scene.fog = new THREE.FogExp2(0x06090d, 0.088);
+      ambient.intensity = 0.14;
+      hemi.intensity = 0.16;
+      for (const pl of whLights) pl.intensity = 0;
+      headlightsGroup.visible = true;
+      for (const av of autoveloxes) {
+        av.enabled = true;
+        if (av.beacon) av.beacon.visible = !av.destroyed;
+        av.sparkLight.intensity = av.destroyed ? 0 : 10;
+      }
+      if (!blackoutExtrasSpawned) {
+        blackoutExtrasSpawned = true;
+        spawnPickup('spritz', new THREE.Vector3(-18, 0, -28));
+        spawnPickup('spritz', new THREE.Vector3(18, 0, -28));
+      }
+    } else {
+      scene.background = new THREE.Color(0x3a4852);
+      scene.fog = new THREE.FogExp2(0x3a4852, 0.022);
+      ambient.intensity = 0.95;
+      hemi.intensity = 0.9;
+      for (const pl of whLights) pl.intensity = 24;
+      headlightsGroup.visible = false;
+    }
+  };
+
+  let paronSpawned = false;
+  const spawnParonBoss = (origin: THREE.Vector3): EnemyEntity => {
+    const existing = enemies.find((e) => e.id === 'paron-boss');
+    if (existing && paronSpawned) return existing;
+    paronSpawned = true;
+
+    const rig =
+      models.createCharacterRigSync('paron-boss') ??
+      createPS1Humanoid({
+        id: 'paron-boss',
+        skinColor: 0xdcb89b,
+        shirtColor: 0x161922,
+        pantsColor: 0x101218,
+        hairColor: 0xc8ccd2,
+        shirtPrint: 'PARON',
+        hairStyle: 'slick_paron',
+        scale: 1.15,
+      });
+
+    const pTag = makeNameplateSprite('IL PARÒN DELL’AMIANTO', '#ffaa22');
+    pTag.position.y = 2.45;
+    const heldTape = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.42, 0.08),
+      createPS1Material({ map: coverTex, unlit: true })
+    );
+    heldTape.position.set(0.36, 1.18, 0.34);
+    const heldGlow = new THREE.PointLight(0xffdd44, 6, 6, 1.4);
+    heldGlow.position.set(0.36, 1.25, 0.45);
+    rig.group.add(pTag, makeBlobShadow(0.65), heldTape, heldGlow);
+
+    const px = Math.max(-21, Math.min(21, origin.x + (origin.x > 0 ? -4.4 : 4.4)));
+    const pz = Math.max(-31, Math.min(1, origin.z + 1.5));
+    rig.group.position.set(px, 0, pz);
+    scene.add(rig.group);
+    enemyRigs.set('paron-boss', rig);
+
+    const paronEntity: EnemyEntity = {
+      id: 'paron-boss',
+      kind: 'paron',
+      name: 'IL PARÒN DELL’AMIANTO',
+      position: new THREE.Vector3(px, 0, pz),
+      velocity: new THREE.Vector3(),
+      knockbackVel: new THREE.Vector3(),
+      hp: 180,
+      maxHp: 180,
+      radius: 0.7,
+      height: 2.0,
+      state: 'chase',
+      stunnedUntil: 0,
+      telegraphUntil: 0,
+      attackCooldown: 1.2,
+      hitFlashUntil: 0,
+      mesh: rig.group,
+      homePos: new THREE.Vector3(px, 0, pz),
+      patrolAngle: 0,
+    };
+    enemies.push(paronEntity);
+
+    const clampX = (x: number): number => Math.max(-21, Math.min(21, x));
+    const clampZ = (z: number): number => Math.max(-31, Math.min(1, z));
+    const oppositeSide = origin.x > 0 ? 4.4 : -4.4;
+    const goonDefs: {
+      id: string;
+      name: string;
+      kind: 'sbirro' | 'paron';
+      hp: number;
+      holdGun: boolean;
+      gx: number;
+      gz: number;
+      cd: number;
+    }[] = [
+      {
+        id: 'paron-goon-1',
+        name: 'Scagnozzo del Paròn #1',
+        kind: 'sbirro',
+        hp: 55,
+        holdGun: true,
+        gx: clampX(origin.x + oppositeSide),
+        gz: clampZ(origin.z + 1.2),
+        cd: 0.8,
+      },
+      {
+        id: 'paron-goon-2',
+        name: 'Scagnozzo del Paròn #2',
+        kind: 'sbirro',
+        hp: 55,
+        holdGun: true,
+        gx: clampX(origin.x - 2.2),
+        gz: clampZ(origin.z - 4.6),
+        cd: 1.4,
+      },
+      {
+        id: 'paron-goon-3',
+        name: 'Guardaspalle del Paròn',
+        kind: 'paron',
+        hp: 70,
+        holdGun: false,
+        gx: clampX(origin.x + (origin.x > 0 ? -3.0 : 3.0)),
+        gz: clampZ(origin.z + 4.0),
+        cd: 1.0,
+      },
+    ];
+
+    for (const gd of goonDefs) {
+      const gRig = createPS1Humanoid({
+        id: gd.id,
+        skinColor: 0xd6b092,
+        shirtColor: 0x161820,
+        pantsColor: 0x101218,
+        hairColor: 0x1e1814,
+        shirtPrint: 'PARON',
+        hairStyle: 'slick_paron',
+        sunglasses: true,
+        holdGun: gd.holdGun,
+      });
+      gRig.group.add(makeBlobShadow(0.55));
+      gRig.group.position.set(gd.gx, 0, gd.gz);
+      scene.add(gRig.group);
+      enemyRigs.set(gd.id, gRig);
+      enemies.push({
+        id: gd.id,
+        kind: gd.kind,
+        name: gd.name,
+        position: new THREE.Vector3(gd.gx, 0, gd.gz),
+        velocity: new THREE.Vector3(),
+        knockbackVel: new THREE.Vector3(),
+        hp: gd.hp,
+        maxHp: gd.hp,
+        radius: 0.52,
+        height: 1.85,
+        state: 'chase',
+        stunnedUntil: 0,
+        telegraphUntil: 0,
+        attackCooldown: gd.cd,
+        hitFlashUntil: 0,
+        mesh: gRig.group,
+        homePos: new THREE.Vector3(gd.gx, 0, gd.gz),
+        patrolAngle: 0,
+      });
+    }
+
+    return paronEntity;
+  };
+
   const updateEffects = (dt: number, elapsed: number): void => {
     for (const v of djBooth.vinyls) {
       v.rotation.y = elapsed * 4.5;
@@ -608,13 +856,44 @@ export function buildLevel3Capannone(
       masterTape.mesh.rotation.y = elapsed * 2.6;
       masterTape.mesh.position.y = 1.25 + Math.sin(elapsed * 3.5) * 0.2;
     }
-    if (boss.state !== 'dead') {
-      boss.shieldMesh.visible = boss.shield > 0;
+    for (const av of autoveloxes) {
+      if (av.destroyed) {
+        av.sparkLight.intensity = Math.max(0, av.sparkLight.intensity - dt * 12);
+        if (av.beacon) av.beacon.visible = false;
+      } else if (av.enabled) {
+        const pulse = 0.75 + 0.45 * Math.sin(elapsed * 9);
+        if (av.beacon) {
+          av.beacon.visible = true;
+          av.beacon.scale.setScalar(pulse);
+        }
+        av.sparkLight.intensity = 8 + 8 * Math.abs(Math.sin(elapsed * 7));
+      }
+    }
+    if (boss.state === 'wreck') {
+      boss.shieldMesh.visible = false;
+      headlightsGroup.visible = false;
+      if (Math.random() < dt * 2.2) {
+        spawnExplosion(
+          boss.position.clone().add(
+            new THREE.Vector3((Math.random() - 0.5) * 2.5, 1.3, (Math.random() - 0.5) * 2.5)
+          ),
+          0xff5500
+        );
+      }
+    } else if (boss.state !== 'dead') {
+      boss.shieldMesh.visible = boss.shield > 0 || boss.blackoutActive;
       if (boss.shieldMesh.visible) {
         boss.shieldMesh.rotation.y = elapsed * 1.4;
       }
+      if (boss.blackoutActive) {
+        headlightsGroup.visible =
+          boss.telegraphTimer > 0 ? Math.floor(elapsed * 22) % 2 === 0 : true;
+      } else {
+        headlightsGroup.visible = false;
+      }
     } else {
       boss.shieldMesh.visible = false;
+      headlightsGroup.visible = false;
     }
     updateBursts(dt);
   };
@@ -634,7 +913,7 @@ export function buildLevel3Capannone(
     enemies,
     enemyRigs,
     pickups,
-    autoveloxes: [],
+    autoveloxes,
     taggedTargets: [],
     destructibles,
     radarExitPos: new THREE.Vector3(0, 0, -21),
@@ -657,6 +936,28 @@ export function buildLevel3Capannone(
     getObjectives: (s: LevelStats) => {
       const okBoss = s.bossDefeated;
       const okTape = masterTape.collected;
+      if (boss.blackoutActive) {
+        const fried = autoveloxes.filter((a) => a.destroyed).length;
+        return {
+          lines: [
+            { ok: false, text: `BLACKOUT! Piscia sui 2 Quadri Elettrici (${fried}/${autoveloxes.length})` },
+            { ok: okBoss, text: 'Distruggi SUV Blindato (Fase 2)' },
+            { ok: okTape, text: 'Raccogli il Disco di Enter the Void' },
+          ],
+          readyToAdvance: false,
+          exitHint: 'BLACKOUT! Segui i beacon rossi sul radar e piscia [F] sui quadri!',
+        };
+      }
+      if (boss.state === 'wreck' && !okBoss) {
+        return {
+          lines: [
+            { ok: false, text: 'Stendi IL PARÒN DELL’AMIANTO (scappa col Disco!)' },
+            { ok: okTape, text: 'Raccogli il Disco di Enter the Void' },
+          ],
+          readyToAdvance: false,
+          exitHint: 'Fallo scivolare sul piscio [F] o stendilo!',
+        };
+      }
       return {
         lines: [
           { ok: okBoss, text: okBoss ? 'SUV Blindato distrutto!' : 'Distruggi SUV Blindato (Scudi: Piscio/Fusti)' },
@@ -669,6 +970,8 @@ export function buildLevel3Capannone(
     spawnExplosion,
     spawnGlassBurst,
     spawnPickup,
+    setBlackout,
+    spawnParonBoss,
     updateEffects,
   };
 }

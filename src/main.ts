@@ -167,6 +167,9 @@ let currentTrackSlot = 'level1';
 let dialogueQueue: DialogueLine[] = [];
 let pendingActTransition: (2 | 3) | null = null;
 let bossIntroPlayed = false;
+const OVERDRUNK_THRESHOLD = 0.72;
+let shieldToastAt = 0;
+let shieldZapAt = 0;
 
 const player: PlayerState = {
   hp: 100,
@@ -239,6 +242,8 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   stats.bossDefeated = false;
   stats.maxCombo = 1;
   stats.timeSeconds = 0;
+  shieldToastAt = 0;
+  shieldZapAt = 0;
 }
 
 function resetActCounters(act: 1 | 2 | 3): void {
@@ -450,6 +455,21 @@ function damagePlayer(amount: number, hurtAmount = 0.8): void {
 
 function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: string): void {
   en.state = 'dead';
+  if (en.id === 'paron-boss') {
+    stats.bossDefeated = true;
+    audio.playExplosion();
+    audio.playSporca('stronkkk', { priority: 'high', volume: 1.15 });
+    xeroxBurst = 1.0;
+    world.spawnExplosion(en.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xffee33);
+    awardCombo(1500, 'PARÒN STESO — DISCO LIBERATO!', 'ENTER THE VOID', true);
+    if (world.masterTape) {
+      world.masterTape.position.set(en.position.x, 1.2, en.position.z);
+      world.masterTape.mesh.position.copy(world.masterTape.position);
+      world.masterTape.mesh.visible = true;
+      world.masterTape.spawned = true;
+    }
+    return;
+  }
   stats.enemiesDown++;
   audio.playKillFlash();
   xeroxBurst = 0.85;
@@ -474,30 +494,137 @@ function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: st
   world.spawnPickup(dropKind, en.position);
 }
 
-function damageBoss(dmg: number, now: number, ignoreShield = false): void {
+function pushPlayerFromBoss(boss: NonNullable<GameLevel['boss']>, minDist = 9.0): void {
+  const away = new THREE.Vector3(playerPos.x - boss.position.x, 0, playerPos.z - boss.position.z);
+  const d = away.length();
+  if (d >= minDist) return;
+  if (d > 0.01) away.divideScalar(d);
+  else away.set(0, 0, 1);
+  playerPos.x = boss.position.x + away.x * minDist;
+  playerPos.z = boss.position.z + away.z * minDist;
+  resolveCircleAABB(playerPos, 0.55, world.colliders, world.arenaHalfSize);
+}
+
+function resolvePlayerBossCollision(): void {
   const boss = world.boss;
   if (!boss || boss.state === 'dead') return;
-  const mult = boss.state === 'staggered' ? 2.5 : boss.shield > 0 && !ignoreShield ? 0.35 : 1.0;
-  boss.hp = Math.max(0, boss.hp - dmg * mult);
+
+  const halfW = 2.05;
+  const halfL = 3.95;
+  const playerR = 0.55;
+
+  const dx = playerPos.x - boss.position.x;
+  const dz = playerPos.z - boss.position.z;
+  const angle = boss.mesh.rotation.y;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+
+  const localX = dx * cos - dz * sin;
+  const localZ = dx * sin + dz * cos;
+
+  const cx = Math.max(-halfW, Math.min(halfW, localX));
+  const cz = Math.max(-halfL, Math.min(halfL, localZ));
+  const diffX = localX - cx;
+  const diffZ = localZ - cz;
+  const distSq = diffX * diffX + diffZ * diffZ;
+
+  if (distSq >= playerR * playerR) return;
+
+  let outX = localX;
+  let outZ = localZ;
+  if (distSq > 0.00001) {
+    const dist = Math.sqrt(distSq);
+    outX = cx + (diffX / dist) * playerR;
+    outZ = cz + (diffZ / dist) * playerR;
+  } else {
+    const penX = halfW - Math.abs(localX);
+    const penZ = halfL - Math.abs(localZ);
+    if (penX < penZ) {
+      outX = (localX >= 0 ? 1 : -1) * (halfW + playerR);
+    } else {
+      outZ = (localZ >= 0 ? 1 : -1) * (halfL + playerR);
+    }
+  }
+
+  playerPos.x = boss.position.x + outX * cos + outZ * sin;
+  playerPos.z = boss.position.z - outX * sin + outZ * cos;
+  resolveCircleAABB(playerPos, playerR, world.colliders, world.arenaHalfSize);
+}
+
+function damageBoss(dmg: number, now: number, ignoreShield = false): void {
+  const boss = world.boss;
+  if (!boss || boss.state === 'dead' || boss.state === 'wreck') return;
+  if (boss.state !== 'staggered' && !ignoreShield && (boss.shield > 0 || boss.blackoutActive)) {
+    if (now - shieldZapAt > 0.35) {
+      shieldZapAt = now;
+      audio.playZap();
+    }
+    if (now - shieldToastAt > 2.0) {
+      shieldToastAt = now;
+      hud.pushToast(
+        boss.blackoutActive
+          ? 'BLACKOUT! PISCIA SUI 2 QUADRI ELETTRICI!'
+          : 'SCUDO ATTIVO — USA PISCIO [F] O FUSTI!'
+      );
+    }
+    return;
+  }
+
+  const mult = boss.state === 'staggered' ? 1.6 : 1.0;
+  let actualDmg = dmg * mult;
+  if (boss.state === 'staggered') {
+    const remainingCap = Math.max(0, boss.staggerDamageCap - boss.staggerDamageTaken);
+    actualDmg = Math.min(actualDmg, remainingCap);
+    boss.staggerDamageTaken += actualDmg;
+  }
+
+  boss.hp = Math.max(0, boss.hp - actualDmg);
   boss.hitFlashUntil = now + 0.1;
 
-  if (boss.hp <= 0) {
-    boss.state = 'dead';
-    boss.mesh.visible = false;
-    stats.bossDefeated = true;
+  if (boss.hp > 0 && boss.phase === 1 && boss.hp <= boss.maxHp * 0.5) {
+    boss.phase = 2;
+    boss.blackoutActive = true;
+    boss.state = 'active';
+    boss.shield = boss.maxShield;
+    boss.staggerDamageTaken = 0;
+    boss.telegraphTimer = 0;
+    boss.chargeTimer = 0;
+    boss.chargeCooldown = now + 3.0;
+    world.setBlackout?.(true);
     audio.playExplosion();
-    audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
+    audio.playCarAlarm();
+    audio.playSporca('stronkkk', { priority: 'high', volume: 1.15 });
+    xeroxBurst = 1.0;
+    hud.triggerFlash('BLACKOUT AMIANTO', 420);
+    hud.pushToast('BLACKOUT! PISCIA SUI 2 QUADRI ELETTRICI!');
+    pushPlayerFromBoss(boss, 9.0);
+    return;
+  }
+
+  if (boss.hp > 0 && boss.state === 'staggered' && boss.staggerDamageTaken >= boss.staggerDamageCap) {
+    boss.state = 'active';
+    boss.shield = boss.maxShield;
+    boss.staggerDamageTaken = 0;
+    audio.playExplosion();
+    xeroxBurst = 0.7;
+    hud.triggerFlash('SCUDI RIATTIVATI', 240);
+    pushPlayerFromBoss(boss, 9.0);
+  }
+
+  if (boss.hp <= 0) {
+    boss.state = 'wreck';
+    boss.blackoutActive = false;
+    world.setBlackout?.(false);
+    boss.shieldMesh.visible = false;
+    if (boss.headlightsGroup) boss.headlightsGroup.visible = false;
+    audio.playExplosion();
+    audio.playSporca('stronkkk', { priority: 'high', volume: 1.15 });
     xeroxBurst = 1.0;
     world.spawnExplosion(boss.position, 0xff5500);
     world.spawnExplosion(boss.position.clone().add(new THREE.Vector3(1.5, 1, 0)), 0xffee33);
-    awardCombo(1200, 'SUV BLINDATO DISTRUTTO', 'ENTER THE VOID', true);
-
-    if (world.masterTape) {
-      world.masterTape.position.set(boss.position.x, 1.2, boss.position.z);
-      world.masterTape.mesh.position.copy(world.masterTape.position);
-      world.masterTape.mesh.visible = true;
-      world.masterTape.spawned = true;
-    }
+    world.spawnParonBoss?.(boss.position);
+    awardCombo(800, 'SUV DISTRUTTO — IL PARÒN È SCESO!', 'IL PARÒN È SCESO!', true);
+    hud.pushToast('IL PARÒN E I SUOI SCAGNOZZI SONO SCESI! STENDI IL PARÒN!');
   }
 }
 
@@ -556,18 +683,26 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
         if (en.hp <= 0) killEnemy(en, 'ESPLOSIONE AMIANTO', 200, 'BOIA ZIO MAN');
       }
     }
-    if (world.boss && world.boss.state !== 'dead' && world.boss.position.distanceTo(dp.position) < 8.5) {
-      if (world.boss.shield > 0) {
-        world.boss.shield = Math.max(0, world.boss.shield - 65);
-        if (world.boss.shield <= 0) {
+    if (
+      world.boss &&
+      world.boss.state !== 'dead' &&
+      world.boss.state !== 'wreck' &&
+      world.boss.position.distanceTo(dp.position) < 9.5
+    ) {
+      if (world.boss.blackoutActive) {
+        damageBoss(30, now, true);
+      } else {
+        if (world.boss.shield > 0) {
+          world.boss.shield = 0;
           world.boss.state = 'staggered';
+          world.boss.staggerDamageTaken = 0;
           world.boss.shieldDownUntil = now + 5.5;
           audio.playBossShieldDown();
           audio.playSporca('buaaah', { priority: 'high', volume: 1.05 });
           hud.triggerFlash('SCUDI IN CORTO', 260);
         }
+        damageBoss(60, now, true);
       }
-      damageBoss(85, now, true);
     }
   }
 }
@@ -586,6 +721,9 @@ function drinkSpritz(freeOnTable = false): void {
   audio.playSporca('mckenna', { priority: 'normal', cooldownMs: 1200, volume: 1.0 });
   viewModel.triggerDrink();
   awardCombo(60, 'SPRITZ TURBO', stats.spritzDrunk === 1 ? 'ENTER THE VOID' : 'DAGHE');
+  if (player.drunk >= OVERDRUNK_THRESHOLD) {
+    hud.pushToast('TROPPO SPRITZ! PISCIA [F] PER SMALTIRE!');
+  }
 }
 
 function selectWeapon(id: WeaponId): void {
@@ -656,7 +794,7 @@ function fireRay(shotDir: THREE.Vector3, baseDmg: number, now: number): void {
 
   let hitBossDist = bestWallDist;
   let hitBoss = false;
-  if (world.boss && world.boss.state !== 'dead') {
+  if (world.boss && world.boss.state !== 'dead' && world.boss.state !== 'wreck') {
     const bCenter = world.boss.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     const toB = bCenter.sub(camera.position);
     const proj = toB.dot(shotDir);
@@ -747,6 +885,7 @@ function fireOrSwing(now: number): void {
 
   const camDir = new THREE.Vector3();
   camera.getWorldDirection(camDir);
+  const overDrunk = Math.max(0, (player.drunk - OVERDRUNK_THRESHOLD) / (1 - OVERDRUNK_THRESHOLD));
 
   if (player.activeWeapon === 'pistol') {
     if (player.reloadingUntil > now) return;
@@ -757,10 +896,12 @@ function fireOrSwing(now: number): void {
     player.magAmmo--;
     audio.playGunshot();
     viewModel.triggerShoot();
+    const pSpread = 0.008 + overDrunk * 0.075;
     const shotDir = camDir
       .clone()
-      .add(new THREE.Vector3((Math.random() - 0.5) * 0.008, (Math.random() - 0.5) * 0.008, (Math.random() - 0.5) * 0.008))
+      .add(new THREE.Vector3((Math.random() - 0.5) * pSpread, (Math.random() - 0.5) * pSpread, (Math.random() - 0.5) * pSpread))
       .normalize();
+    if (overDrunk > 0) pitch = Math.min(1.15, pitch + 0.045 * overDrunk);
     fireRay(shotDir, 34, now);
   } else if (player.activeWeapon === 'shotgun') {
     if (now < shotgunCooldown) return;
@@ -772,13 +913,16 @@ function fireOrSwing(now: number): void {
     shotgunCooldown = now + 0.55;
     audio.playShotgun();
     viewModel.triggerShoot();
+    const sSpreadXZ = 0.09 + overDrunk * 0.11;
+    const sSpreadY = 0.06 + overDrunk * 0.08;
     for (let i = 0; i < 5; i++) {
       const pelletDir = camDir
         .clone()
-        .add(new THREE.Vector3((Math.random() - 0.5) * 0.09, (Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.09))
+        .add(new THREE.Vector3((Math.random() - 0.5) * sSpreadXZ, (Math.random() - 0.5) * sSpreadY, (Math.random() - 0.5) * sSpreadXZ))
         .normalize();
       fireRay(pelletDir, 22, now);
     }
+    if (overDrunk > 0) pitch = Math.min(1.15, pitch + 0.075 * overDrunk);
   } else {
     viewModel.triggerMelee();
     const isBottle = player.activeWeapon === 'bottle';
@@ -1164,7 +1308,8 @@ function loop(nowMs: number): void {
   if (running) {
     if (hitstopTimer > 0) {
       hitstopTimer -= rawDt;
-      ps1?.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
+      const hsOver = Math.max(0, (player.drunk - OVERDRUNK_THRESHOLD) / (1 - OVERDRUNK_THRESHOLD));
+      ps1?.render(world.scene, camera, nowMs * 0.001, Math.min(1.45, player.drunk + hsOver * 0.45), xeroxBurst, hurtBurst);
       return;
     }
 
@@ -1220,15 +1365,17 @@ function loop(nowMs: number): void {
         playerPos.addScaledVector(moveDir, speed * dt);
         resolveCircleAABB(playerPos, 0.55, world.colliders, world.arenaHalfSize);
       }
+      resolvePlayerBossCollision();
     }
 
-    const drunkSway = Math.sin(t * 2.1) * 0.025 * player.drunk;
+    const overDrunk = Math.max(0, (player.drunk - OVERDRUNK_THRESHOLD) / (1 - OVERDRUNK_THRESHOLD));
+    const drunkSway = Math.sin(t * (2.1 + overDrunk * 1.4)) * (0.025 * player.drunk + 0.065 * overDrunk);
     camera.position.copy(playerPos);
     camera.position.y = 1.68 + Math.sin(t * 9.5) * 0.03 * Math.min(1, moveSpeed / 6);
     camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw + drunkSway * 0.3;
-    camera.rotation.x = pitch;
-    camera.rotation.z = Math.sin(t * 1.4) * 0.045 * player.drunk;
+    camera.rotation.y = yaw + drunkSway * (0.35 + overDrunk * 0.9);
+    camera.rotation.x = pitch + Math.cos(t * 2.6) * 0.045 * overDrunk;
+    camera.rotation.z = Math.sin(t * (1.4 + overDrunk * 1.3)) * (0.045 * player.drunk + 0.095 * overDrunk);
 
     player.drunk = Math.max(0.04, player.drunk - dt * 0.006);
     audio.setDrunkMix(player.drunk);
@@ -1236,6 +1383,7 @@ function loop(nowMs: number): void {
     const wantPee = (keys.has('KeyF') || mouseRightDown || mState.peeHeld) && !paused && player.bladder > 0.02;
     if (wantPee) {
       player.bladder = Math.max(0, player.bladder - dt * 0.15);
+      player.drunk = Math.max(0.04, player.drunk - dt * 0.22);
       stats.litersPeed += dt * 0.45;
       audio.startPeeLoop();
     } else {
@@ -1291,6 +1439,30 @@ function loop(nowMs: number): void {
     }
 
     for (const av of peeEvents.autoveloxDestroyed) {
+      if (world.actNumber === 3 && world.boss && world.boss.blackoutActive) {
+        audio.playExplosion();
+        xeroxBurst = 1.0;
+        world.spawnExplosion(av.position);
+        const friedCount = world.autoveloxes.filter((a) => a.destroyed).length;
+        if (friedCount < world.autoveloxes.length) {
+          audio.playSporca('ommioddio', { priority: 'high', volume: 1.0 });
+          awardCombo(350, `QUADRO ELETTRICO ${friedCount}/${world.autoveloxes.length}`, 'STRONK', true);
+        } else {
+          world.boss.blackoutActive = false;
+          world.boss.blackoutCleared = true;
+          world.setBlackout?.(false);
+          world.boss.shield = 0;
+          world.boss.state = 'staggered';
+          world.boss.staggerDamageTaken = 0;
+          world.boss.shieldDownUntil = t + 6.5;
+          audio.playBossShieldDown();
+          audio.playSporca('buaaah', { priority: 'high', volume: 1.1 });
+          hud.triggerFlash('LUCE RIPRISTINATA', 360);
+          awardCombo(600, 'BLACKOUT SUPERATO — SCUDI IN CORTO!', 'SCUDI IN CORTO', true);
+        }
+        continue;
+      }
+
       stats.autoveloxFried++;
       audio.playExplosion();
       audio.playSporca(stats.autoveloxFried % 2 === 1 ? 'ommioddio' : 'naturalmente', {
@@ -1478,58 +1650,78 @@ function loop(nowMs: number): void {
       // Boss AI (Act 3)
       if (world.boss && world.boss.state !== 'dead') {
         const boss = world.boss;
-        const toP = new THREE.Vector3(playerPos.x - boss.position.x, 0, playerPos.z - boss.position.z);
-        const dist = toP.length();
+        if (boss.state !== 'wreck') {
+          const toP = new THREE.Vector3(playerPos.x - boss.position.x, 0, playerPos.z - boss.position.z);
+          const dist = toP.length();
 
-        if (boss.state === 'staggered') {
-          if (t >= boss.shieldDownUntil) {
-            boss.state = 'active';
-            boss.shield = boss.maxShield;
-          }
-        } else if (bossIntroPlayed || (playerPos.z < 4.5 && dist < 30)) {
-          if (!bossIntroPlayed) {
-            bossIntroPlayed = true;
-            audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
-          }
-          if (boss.chargeTimer > 0) {
-            boss.chargeTimer -= dt;
-            boss.position.addScaledVector(boss.chargeDir, 11.5 * dt);
-            resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
-            boss.mesh.position.set(boss.position.x, 0, boss.position.z);
-            if (dist < boss.radius + 1.0 && t >= boss.attackCooldown) {
-              boss.attackCooldown = t + 1.1;
-              damagePlayer(14, 0.9);
+          if (boss.state === 'staggered') {
+            if (t >= boss.shieldDownUntil) {
+              boss.state = 'active';
+              boss.shield = boss.maxShield;
+              boss.staggerDamageTaken = 0;
             }
-          } else {
-            if (dist > 0.1) {
-              toP.normalize();
-              boss.mesh.rotation.y = Math.atan2(toP.x, toP.z);
-              if (dist > 9) {
-                boss.position.addScaledVector(toP, 3.0 * dt);
-                resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
-                boss.mesh.position.set(boss.position.x, 0, boss.position.z);
-              }
+          } else if (bossIntroPlayed || (playerPos.z < 4.5 && dist < 30)) {
+            if (!bossIntroPlayed) {
+              bossIntroPlayed = true;
+              audio.playSporca('stronkkk', { priority: 'high', volume: 1.1 });
             }
-            if (t >= boss.chargeCooldown && dist < 24) {
-              boss.chargeCooldown = t + 7.0;
-              boss.chargeTimer = 1.4;
-              boss.chargeDir.copy(toP).normalize();
-              audio.playCarAlarm();
-            } else if (t >= boss.attackCooldown) {
-              boss.attackCooldown = t + 2.1;
-              const muzzle = boss.position.clone().add(new THREE.Vector3(0, 2.5, 0));
-              const aim = playerPos.clone().add(new THREE.Vector3(0, -0.2, 0)).sub(muzzle).normalize();
-              for (const angle of [-0.14, 0, 0.14]) {
-                const d = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-                const m = new THREE.Mesh(projGeo, projMat);
-                m.position.copy(muzzle);
-                world.scene.add(m);
-                enemyProjectiles.push({ mesh: m, pos: muzzle.clone(), vel: d.multiplyScalar(16), life: 2.8, dmg: 8 });
+            if (boss.telegraphTimer > 0) {
+              boss.telegraphTimer -= dt;
+              if (dist > 0.1) {
+                toP.normalize();
+                boss.mesh.rotation.y = Math.atan2(toP.x, toP.z);
               }
-              audio.playGunshot();
+              if (boss.telegraphTimer <= 0) {
+                boss.chargeTimer = boss.phase === 2 ? 1.35 : 1.4;
+                boss.chargeDir.copy(toP).normalize();
+              }
+            } else if (boss.chargeTimer > 0) {
+              boss.chargeTimer -= dt;
+              const chargeSpd = boss.phase === 2 ? 14.5 : 11.5;
+              boss.position.addScaledVector(boss.chargeDir, chargeSpd * dt);
+              resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
+              boss.mesh.position.set(boss.position.x, 0, boss.position.z);
+              if (dist < boss.radius + 1.0 && t >= boss.attackCooldown) {
+                boss.attackCooldown = t + 1.1;
+                damagePlayer(boss.phase === 2 ? 18 : 14, 0.9);
+              }
+            } else {
+              if (dist > 0.1) {
+                toP.normalize();
+                boss.mesh.rotation.y = Math.atan2(toP.x, toP.z);
+                if (dist > 9) {
+                  boss.position.addScaledVector(toP, (boss.phase === 2 ? 3.8 : 3.0) * dt);
+                  resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
+                  boss.mesh.position.set(boss.position.x, 0, boss.position.z);
+                }
+              }
+              if (t >= boss.chargeCooldown && dist < 26) {
+                boss.chargeCooldown = t + (boss.phase === 2 ? 4.8 : 7.0);
+                boss.telegraphTimer = boss.phase === 2 ? 0.9 : 0.45;
+                audio.playCarAlarm();
+              } else if (t >= boss.attackCooldown) {
+                boss.attackCooldown = t + (boss.phase === 2 ? 1.65 : 2.1);
+                const muzzle = boss.position.clone().add(new THREE.Vector3(0, 2.5, 0));
+                const aim = playerPos.clone().add(new THREE.Vector3(0, -0.2, 0)).sub(muzzle).normalize();
+                for (const angle of [-0.14, 0, 0.14]) {
+                  const d = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+                  const m = new THREE.Mesh(projGeo, projMat);
+                  m.position.copy(muzzle);
+                  world.scene.add(m);
+                  enemyProjectiles.push({
+                    mesh: m,
+                    pos: muzzle.clone(),
+                    vel: d.multiplyScalar(boss.phase === 2 ? 19.5 : 16),
+                    life: 2.8,
+                    dmg: boss.phase === 2 ? 10 : 8,
+                  });
+                }
+                audio.playGunshot();
+              }
             }
           }
         }
+        resolvePlayerBossCollision();
       }
 
       for (const en of world.enemies) {
@@ -1582,7 +1774,8 @@ function loop(nowMs: number): void {
 
           if (t >= en.telegraphUntil) {
             en.state = 'chase';
-            en.attackCooldown = t + 1.85;
+            const isParonBoss = en.id === 'paron-boss';
+            en.attackCooldown = t + (isParonBoss ? 1.35 : 1.85);
             const muzzle = en.position.clone().add(new THREE.Vector3(0, 1.35, 0));
             const aim = playerPos.clone().add(new THREE.Vector3(0, -0.25, 0));
             if (hasLineOfSight(muzzle, aim, world.colliders)) {
@@ -1590,7 +1783,13 @@ function loop(nowMs: number): void {
               const mesh = new THREE.Mesh(projGeo, projMat);
               mesh.position.copy(muzzle);
               world.scene.add(mesh);
-              enemyProjectiles.push({ mesh, pos: muzzle, vel: dir.multiplyScalar(17.5), life: 2.6, dmg: 8 });
+              enemyProjectiles.push({
+                mesh,
+                pos: muzzle,
+                vel: dir.multiplyScalar(isParonBoss ? 20 : 17.5),
+                life: 2.6,
+                dmg: isParonBoss ? 10 : 8,
+              });
               audio.playGunshot();
             }
           }
@@ -1610,30 +1809,55 @@ function loop(nowMs: number): void {
             toPlayer.normalize();
             en.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
           }
-          const preferred = en.kind === 'sbirro' ? 8.5 : 1.5;
-          if (dist > preferred) {
-            const spd = en.kind === 'cane' ? 4.8 : en.kind === 'paron' ? 3.8 : 3.2;
-            en.position.addScaledVector(toPlayer, spd * dt);
+          if (en.id === 'paron-boss') {
+            const spd = 5.4;
+            if (dist < 5.5) {
+              en.position.addScaledVector(toPlayer, -spd * dt);
+            } else if (dist > 13) {
+              en.position.addScaledVector(toPlayer, spd * dt);
+            } else {
+              const strafeSign = Math.sin(t * 1.6) >= 0 ? 1 : -1;
+              const side = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).multiplyScalar(strafeSign);
+              en.position.addScaledVector(side, spd * 0.78 * dt);
+            }
             resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
             en.mesh.position.set(en.position.x, 0, en.position.z);
             if (rig) animatePS1Humanoid(rig, 'walk', t, t < en.hitFlashUntil);
-          } else {
-            if (rig) animatePS1Humanoid(rig, 'attack', t, t < en.hitFlashUntil);
-          }
 
-          if (en.kind === 'sbirro') {
-            if (dist <= 16 && t >= en.attackCooldown) {
+            if (dist <= 22 && t >= en.attackCooldown) {
               const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
               if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
                 en.state = 'telegraph';
-                en.telegraphUntil = t + 0.55;
+                en.telegraphUntil = t + 0.42;
                 audio.playEnemyTelegraph();
               }
             }
-          } else if (dist <= 2.1 && t >= en.attackCooldown) {
-            en.attackCooldown = t + 1.25;
-            const dmg = en.kind === 'cane' ? 6 : 9;
-            damagePlayer(dmg, 0.8);
+          } else {
+            const preferred = en.kind === 'sbirro' ? 8.5 : 1.5;
+            if (dist > preferred) {
+              const spd = en.kind === 'cane' ? 4.8 : en.kind === 'paron' ? 3.8 : 3.2;
+              en.position.addScaledVector(toPlayer, spd * dt);
+              resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
+              en.mesh.position.set(en.position.x, 0, en.position.z);
+              if (rig) animatePS1Humanoid(rig, 'walk', t, t < en.hitFlashUntil);
+            } else {
+              if (rig) animatePS1Humanoid(rig, 'attack', t, t < en.hitFlashUntil);
+            }
+
+            if (en.kind === 'sbirro') {
+              if (dist <= 16 && t >= en.attackCooldown) {
+                const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+                if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
+                  en.state = 'telegraph';
+                  en.telegraphUntil = t + 0.55;
+                  audio.playEnemyTelegraph();
+                }
+              }
+            } else if (dist <= 2.1 && t >= en.attackCooldown) {
+              en.attackCooldown = t + 1.25;
+              const dmg = en.kind === 'cane' ? 6 : 9;
+              damagePlayer(dmg, 0.8);
+            }
           }
         } else {
           en.patrolAngle += dt * 0.6;
@@ -1656,7 +1880,7 @@ function loop(nowMs: number): void {
     const near = !paused ? findNearestInteractable() : null;
     hud.setPrompt(near?.label ?? null);
     mobile.setInteractLabel(near?.label ?? null);
-    hud.update(player, stats, world, t);
+    hud.update(player, stats, world, t, bossIntroPlayed);
     hud.drawRadar(playerPos, yaw, world, t);
 
     xeroxBurst = Math.max(0, xeroxBurst - dt * 4.5);
@@ -1668,7 +1892,10 @@ function loop(nowMs: number): void {
     camera.lookAt(0, 2.2, -6);
   }
 
-  ps1?.render(world.scene, camera, nowMs * 0.001, player.drunk, xeroxBurst, hurtBurst);
+  const renderOverDrunk = running
+    ? Math.max(0, (player.drunk - OVERDRUNK_THRESHOLD) / (1 - OVERDRUNK_THRESHOLD))
+    : 0;
+  ps1?.render(world.scene, camera, nowMs * 0.001, Math.min(1.45, player.drunk + renderOverDrunk * 0.45), xeroxBurst, hurtBurst);
 }
 
 requestAnimationFrame(loop);

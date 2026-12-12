@@ -674,14 +674,26 @@ export class GameHUD {
     this.dialogueBox.style.display = 'flex';
   }
 
-  public update(player: PlayerState, stats: LevelStats, world: GameLevel, nowSec: number): void {
+  public update(
+    player: PlayerState,
+    stats: LevelStats,
+    world: GameLevel,
+    nowSec: number,
+    showBossHud = false
+  ): void {
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     this.hpBar.style.width = `${hpPct}%`;
     this.hpVal.textContent = `${Math.ceil(player.hp)}`;
 
     const drunkPct = Math.round(player.drunk * 100);
     this.spritzBar.style.width = `${drunkPct}%`;
-    this.spritzVal.textContent = `${drunkPct}% (${player.spritzBottles} scorte)`;
+    if (player.drunk >= 0.72) {
+      this.spritzBar.style.background = '#ff2a6d';
+      this.spritzVal.textContent = `${drunkPct}% SBRONZO! PISCIA [F] (${player.spritzBottles})`;
+    } else {
+      this.spritzBar.style.background = '';
+      this.spritzVal.textContent = `${drunkPct}% (${player.spritzBottles} scorte)`;
+    }
 
     const bladderPct = Math.round(player.bladder * 100);
     this.bladderBar.style.width = `${bladderPct}%`;
@@ -696,10 +708,30 @@ export class GameHUD {
       this.comboBoxEl.style.display = 'none';
     }
 
-    if (world.boss && world.boss.state !== 'dead') {
+    if (!showBossHud) {
+      this.bossHudEl.style.display = 'none';
+    } else if (world.boss && world.boss.state === 'wreck') {
+      const paron = world.enemies.find((e) => e.id === 'paron-boss' && e.state !== 'dead');
+      if (paron) {
+        this.bossHudEl.style.display = 'block';
+        this.bossNameEl.textContent = 'IL PARÒN DELL’AMIANTO // A PIEDI';
+        this.bossShieldBar.style.width = '0%';
+        this.bossHpBar.style.width = `${Math.max(0, (paron.hp / paron.maxHp) * 100)}%`;
+      } else {
+        this.bossHudEl.style.display = 'none';
+      }
+    } else if (world.boss && world.boss.state !== 'dead') {
       this.bossHudEl.style.display = 'block';
-      this.bossNameEl.textContent =
-        world.boss.state === 'staggered' ? 'SCUDI IN CORTO — COLPISCI ORA!' : world.boss.name;
+      if (world.boss.blackoutActive) {
+        const fried = world.autoveloxes.filter((a) => a.destroyed).length;
+        this.bossNameEl.textContent = `BLACKOUT! PISCIA SUI QUADRI (${fried}/${world.autoveloxes.length})`;
+      } else if (world.boss.state === 'staggered') {
+        this.bossNameEl.textContent = 'SCUDI IN CORTO — COLPISCI ORA!';
+      } else if (world.boss.phase === 2) {
+        this.bossNameEl.textContent = 'IL PARÒN DELL’AMIANTO // FASE 2';
+      } else {
+        this.bossNameEl.textContent = world.boss.name;
+      }
       this.bossShieldBar.style.width = `${Math.max(0, (world.boss.shield / world.boss.maxShield) * 100)}%`;
       this.bossHpBar.style.width = `${Math.max(0, (world.boss.hp / world.boss.maxHp) * 100)}%`;
     } else {
@@ -792,7 +824,7 @@ export class GameHUD {
 
     const blink = Math.sin(nowSec * 8) > 0;
     for (const av of world.autoveloxes) {
-      if (av.destroyed) continue;
+      if (av.destroyed || av.enabled === false) continue;
       const [ax, ay] = toRadar(av.position.x, av.position.z);
       ctx.fillStyle = blink ? '#ff8800' : '#ff3300';
       ctx.beginPath();
@@ -803,7 +835,7 @@ export class GameHUD {
       ctx.fill();
     }
 
-    if (world.boss && world.boss.state !== 'dead') {
+    if (world.boss && world.boss.state !== 'dead' && world.boss.state !== 'wreck') {
       const [bx, by] = toRadar(world.boss.position.x, world.boss.position.z);
       ctx.fillStyle = '#ff2244';
       ctx.fillRect(bx - 4, by - 4, 8, 8);
