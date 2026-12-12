@@ -26,7 +26,7 @@ export class MobileControls {
   private joyBase!: HTMLDivElement;
   private joyThumb!: HTMLDivElement;
   private interactBtn!: HTMLButtonElement;
-  private rotateHint!: HTMLDivElement;
+  private kickBtn!: HTMLButtonElement;
 
   private touchEnabled = false;
   private visible = false;
@@ -44,6 +44,7 @@ export class MobileControls {
   private lookDeltaY = 0;
   private peeHeld = false;
   private fireHeld = false;
+  private releaseFire: () => void = () => {};
 
   constructor(hostRoot: HTMLElement, callbacks: MobileCallbacks) {
     this.root = hostRoot;
@@ -110,11 +111,6 @@ export class MobileControls {
           <button type="button" class="m-btn m-btn-fire" id="mbtn-fire">SPARA</button>
         </div>
       </div>
-
-      <div class="rotate-hint" id="rotate-hint">
-        <span>Gira il telefono in orizzontale per giocare al meglio</span>
-        <button type="button" class="rotate-dismiss" id="rotate-dismiss">OK</button>
-      </div>
     `;
 
     this.root.appendChild(this.wrap);
@@ -123,7 +119,7 @@ export class MobileControls {
     this.joyBase = this.wrap.querySelector('#joy-base')!;
     this.joyThumb = this.wrap.querySelector('#joy-thumb')!;
     this.interactBtn = this.wrap.querySelector('#mbtn-interact')!;
-    this.rotateHint = this.wrap.querySelector('#rotate-hint')!;
+    this.kickBtn = this.wrap.querySelector('#mbtn-kick')!;
   }
 
   private bindEvents(): void {
@@ -261,20 +257,49 @@ export class MobileControls {
     this.lookZone.addEventListener('touchcancel', endLookTouch, { passive: true });
 
     const fireBtn = this.wrap.querySelector<HTMLButtonElement>('#mbtn-fire')!;
+    let fireTouchId: number | null = null;
+    let fireLastX = 0;
+    let fireLastY = 0;
     fireBtn.addEventListener(
       'touchstart',
       (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const t = e.changedTouches[0];
+        if (!t || fireTouchId !== null) return;
+        fireTouchId = t.identifier;
+        fireLastX = t.clientX;
+        fireLastY = t.clientY;
         this.fireHeld = true;
         fireBtn.classList.add('active');
         this.callbacks.onFire();
       },
       { passive: false }
     );
-    const stopFire = (): void => {
+    // Trascinando il dito partito da SPARA si mira: un solo pollice fa entrambe le cose.
+    fireBtn.addEventListener(
+      'touchmove',
+      (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier !== fireTouchId) continue;
+          e.preventDefault();
+          this.lookDeltaX += t.clientX - fireLastX;
+          this.lookDeltaY += t.clientY - fireLastY;
+          fireLastX = t.clientX;
+          fireLastY = t.clientY;
+        }
+      },
+      { passive: false }
+    );
+    const stopFire = (e: TouchEvent): void => {
+      if (!Array.from(e.changedTouches).some((t) => t.identifier === fireTouchId)) return;
+      fireTouchId = null;
       this.fireHeld = false;
       fireBtn.classList.remove('active');
+    };
+    this.releaseFire = () => {
+      fireTouchId = null;
     };
     fireBtn.addEventListener('touchend', stopFire, { passive: true });
     fireBtn.addEventListener('touchcancel', stopFire, { passive: true });
@@ -327,12 +352,6 @@ export class MobileControls {
     bindTap('#mbtn-pause', () => this.callbacks.onPause());
     bindTap('#mbtn-book', () => this.callbacks.onBook());
     bindTap('#mbtn-gfx', () => this.callbacks.onCycleGfx());
-
-    const dismissBtn = this.wrap.querySelector<HTMLButtonElement>('#rotate-dismiss')!;
-    dismissBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.rotateHint.classList.add('dismissed');
-    });
   }
 
   public setVisible(visible: boolean): void {
@@ -351,6 +370,11 @@ export class MobileControls {
     }
     this.interactBtn.textContent = label.replace(/^\[E\]\s*/i, '');
     this.interactBtn.style.display = 'block';
+  }
+
+  public setKickAvailable(available: boolean): void {
+    // visibility e non display, così PISCIA e SPARA non si spostano sotto il pollice.
+    this.kickBtn.style.visibility = available ? 'visible' : 'hidden';
   }
 
   public getState(): MobileControlState {
@@ -378,6 +402,7 @@ export class MobileControls {
     this.lookDeltaY = 0;
     this.peeHeld = false;
     this.fireHeld = false;
+    this.releaseFire();
     this.joyBase.classList.remove('active');
     this.joyThumb.style.transform = 'translate(0px, 0px)';
     this.wrap.querySelectorAll('.active').forEach((el) => el.classList.remove('active'));

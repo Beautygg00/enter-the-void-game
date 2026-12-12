@@ -228,6 +228,7 @@ export class GameHUD {
               <div class="boot-progress-track"><div class="boot-progress-bar" id="boot-progress-bar"></div></div>
               <div class="boot-progress-text" id="boot-progress-text">CARICAMENTO ASSET 3D: 0%</div>
             </div>
+            <div class="boot-mobile-note" id="boot-mobile-note"></div>
             <button class="btn-primary" id="start-btn" disabled>CARICAMENTO ASSET...</button>
             <div class="roadmap-strip">
               <div class="roadmap-item live" data-act="1"><b>01 PIAZZA CONSELVE</b><br/><span>[SBLOCCATO]</span></div>

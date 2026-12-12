@@ -37,6 +37,7 @@ import type {
 import { ViewModelController } from './game/weapons';
 import { computeRankBadge, GameHUD } from './ui/hud';
 import { MobileControls } from './ui/mobileControls';
+import { enterImmersive, isPhoneLike, showBootNote, watchInterruptions } from './ui/immersive';
 
 const FLASH_WORDS = [
   'BOIA ZIO MAN',
@@ -832,6 +833,17 @@ function fireRay(shotDir: THREE.Vector3, baseDmg: number, now: number): void {
   }
 }
 
+// Raggio un po' più largo di quello del calcio, così il tasto compare un attimo prima.
+function hasKickTarget(): boolean {
+  const near = (p: THREE.Vector3, reach: number): boolean => Math.hypot(p.x - playerPos.x, p.z - playerPos.z) < reach;
+  return (
+    world.enemies.some((en) => en.state !== 'dead' && near(en.position, 4.2)) ||
+    world.destructibles.some(
+      (dp) => (dp.kind === 'suv_glass' || dp.kind === 'cart' || !dp.destroyed) && near(dp.position, 4.6)
+    )
+  );
+}
+
 function performKick(now: number): void {
   if (dialogueQueue.length > 0 || bookOpen || now < kickCooldown) return;
   kickCooldown = now + 0.42;
@@ -1098,8 +1110,16 @@ hud.onCloseBook(() => {
 });
 
 hud.onResume(() => {
-  if (running && pauseMenuOpen) setPaused(false);
+  if (running && pauseMenuOpen) {
+    void enterImmersive();
+    setPaused(false);
+  }
 });
+
+watchInterruptions(() => {
+  if (running && !gameOver && !pauseMenuOpen) setPaused(true);
+});
+showBootNote();
 
 hud.onRestartAct(() => {
   if (!running) return;
@@ -1221,6 +1241,8 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
   saveUsername(validName);
   hud.setUsernameError('');
   isStarting = true;
+  // Subito, finché il browser considera valido il tocco su AVVIA.
+  void enterImmersive();
 
   try {
     await audio.init();
@@ -1243,6 +1265,7 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
     hud.setLockBanner(!pointerLocked && !mobile.isTouchDevice());
     tryPointerLock();
     hud.triggerFlash(startAct === 1 ? 'CONSELVE' : startAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
+    if (isPhoneLike() && window.matchMedia('(orientation: portrait)').matches) setPaused(true);
   } finally {
     isStarting = false;
   }
@@ -1303,6 +1326,7 @@ let lastTime = performance.now();
 
 function loop(nowMs: number): void {
   requestAnimationFrame(loop);
+  document.body.classList.toggle('in-game', running && !gameOver);
   const rawDt = Math.min(0.05, (nowMs - lastTime) / 1000);
   lastTime = nowMs;
 
@@ -1871,6 +1895,7 @@ function loop(nowMs: number): void {
     const near = !paused ? findNearestInteractable() : null;
     hud.setPrompt(near?.label ?? null);
     mobile.setInteractLabel(near?.label ?? null);
+    mobile.setKickAvailable(hasKickTarget());
     hud.update(player, stats, world, t, bossIntroPlayed);
     hud.drawRadar(playerPos, yaw, world, t);
 
