@@ -1362,7 +1362,6 @@ function loop(nowMs: number): void {
       if (keys.has('ArrowDown')) pitch = Math.max(-1.15, pitch - 1.5 * dt);
       yaw -= touchDx * 0.0055;
       pitch = Math.max(-1.15, Math.min(1.15, pitch - touchDy * 0.0048));
-      if (mState.fireHeld) fireOrSwing(t);
     }
 
     let moveSpeed = 0;

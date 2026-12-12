@@ -14,7 +14,6 @@ export interface MobileControlState {
   forward: number;
   strafe: number;
   peeHeld: boolean;
-  fireHeld: boolean;
 }
 
 export class MobileControls {
@@ -43,8 +42,6 @@ export class MobileControls {
   private lookDeltaX = 0;
   private lookDeltaY = 0;
   private peeHeld = false;
-  private fireHeld = false;
-  private releaseFire: () => void = () => {};
 
   constructor(hostRoot: HTMLElement, callbacks: MobileCallbacks) {
     this.root = hostRoot;
@@ -256,51 +253,19 @@ export class MobileControls {
     this.lookZone.addEventListener('touchend', endLookTouch, { passive: true });
     this.lookZone.addEventListener('touchcancel', endLookTouch, { passive: true });
 
+    // Un tocco = un colpo, come il click su PC: tenendo premuto non parte la raffica.
     const fireBtn = this.wrap.querySelector<HTMLButtonElement>('#mbtn-fire')!;
-    let fireTouchId: number | null = null;
-    let fireLastX = 0;
-    let fireLastY = 0;
     fireBtn.addEventListener(
       'touchstart',
       (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const t = e.changedTouches[0];
-        if (!t || fireTouchId !== null) return;
-        fireTouchId = t.identifier;
-        fireLastX = t.clientX;
-        fireLastY = t.clientY;
-        this.fireHeld = true;
         fireBtn.classList.add('active');
         this.callbacks.onFire();
       },
       { passive: false }
     );
-    // Trascinando il dito partito da SPARA si mira: un solo pollice fa entrambe le cose.
-    fireBtn.addEventListener(
-      'touchmove',
-      (e) => {
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.identifier !== fireTouchId) continue;
-          e.preventDefault();
-          this.lookDeltaX += t.clientX - fireLastX;
-          this.lookDeltaY += t.clientY - fireLastY;
-          fireLastX = t.clientX;
-          fireLastY = t.clientY;
-        }
-      },
-      { passive: false }
-    );
-    const stopFire = (e: TouchEvent): void => {
-      if (!Array.from(e.changedTouches).some((t) => t.identifier === fireTouchId)) return;
-      fireTouchId = null;
-      this.fireHeld = false;
-      fireBtn.classList.remove('active');
-    };
-    this.releaseFire = () => {
-      fireTouchId = null;
-    };
+    const stopFire = (): void => fireBtn.classList.remove('active');
     fireBtn.addEventListener('touchend', stopFire, { passive: true });
     fireBtn.addEventListener('touchcancel', stopFire, { passive: true });
 
@@ -382,7 +347,6 @@ export class MobileControls {
       forward: this.forward,
       strafe: this.strafe,
       peeHeld: this.peeHeld,
-      fireHeld: this.fireHeld,
     };
   }
 
@@ -401,8 +365,6 @@ export class MobileControls {
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
     this.peeHeld = false;
-    this.fireHeld = false;
-    this.releaseFire();
     this.joyBase.classList.remove('active');
     this.joyThumb.style.transform = 'translate(0px, 0px)';
     this.wrap.querySelectorAll('.active').forEach((el) => el.classList.remove('active'));
