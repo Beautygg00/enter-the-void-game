@@ -172,6 +172,7 @@ export interface BossEntity {
   shield: number;
   maxShield: number;
   shieldDownUntil: number;
+  staggerGraceUntil?: number;
   state: 'active' | 'staggered' | 'wreck' | 'dead';
   phase: 1 | 2;
   blackoutActive: boolean;

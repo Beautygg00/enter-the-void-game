@@ -717,13 +717,16 @@ export function buildLevel3Capannone(
       });
 
     const pTag = makeNameplateSprite('IL PARÒN DELL’AMIANTO', '#ffaa22');
+    pTag.name = 'paron-dead-hide';
     pTag.position.y = 2.45;
     const heldTape = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 0.42, 0.08),
       createPS1Material({ map: coverTex, unlit: true })
     );
+    heldTape.name = 'paron-dead-hide';
     heldTape.position.set(0.36, 1.18, 0.34);
     const heldGlow = new THREE.PointLight(0xffdd44, 6, 6, 1.4);
+    heldGlow.name = 'paron-dead-hide';
     heldGlow.position.set(0.36, 1.25, 0.45);
     rig.group.add(pTag, makeBlobShadow(0.65), heldTape, heldGlow);
 
@@ -964,7 +967,7 @@ export function buildLevel3Capannone(
           { ok: okTape, text: okTape ? 'Disco recuperato!' : 'Raccogli il Disco di Enter the Void' },
         ],
         readyToAdvance: okBoss && okTape,
-        exitHint: okBoss ? '-> RACCOGLI IL DISCO A TERRA!' : 'Piscia [F] o Spara ai Fusti d’Amianto!',
+        exitHint: okBoss ? '-> PREMI [E] PER RACCOGLIERE IL DISCO!' : 'Piscia [F] o Spara ai Fusti d’Amianto!',
       };
     },
     spawnExplosion,

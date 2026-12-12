@@ -456,6 +456,9 @@ function damagePlayer(amount: number, hurtAmount = 0.8): void {
 function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: string): void {
   en.state = 'dead';
   if (en.id === 'paron-boss') {
+    en.mesh.traverse((child) => {
+      if (child.name === 'paron-dead-hide') child.visible = false;
+    });
     stats.bossDefeated = true;
     audio.playExplosion();
     audio.playSporca('stronkkk', { priority: 'high', volume: 1.15 });
@@ -551,6 +554,24 @@ function resolvePlayerBossCollision(): void {
   resolveCircleAABB(playerPos, playerR, world.colliders, world.arenaHalfSize);
 }
 
+function resolveBossBarrelCollision(boss: NonNullable<GameLevel['boss']>): void {
+  for (const dp of world.destructibles) {
+    if (dp.kind !== 'asbestos_barrel' || dp.destroyed) continue;
+    const dx = boss.position.x - dp.position.x;
+    const dz = boss.position.z - dp.position.z;
+    const minDist = boss.radius + dp.radius + 0.15;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= minDist * minDist) continue;
+    const dist = Math.sqrt(distSq);
+    const nx = dist > 0.01 ? dx / dist : 0;
+    const nz = dist > 0.01 ? dz / dist : 1;
+    boss.position.x = dp.position.x + nx * minDist;
+    boss.position.z = dp.position.z + nz * minDist;
+    resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
+    boss.mesh.position.set(boss.position.x, 0, boss.position.z);
+  }
+}
+
 function damageBoss(dmg: number, now: number, ignoreShield = false): void {
   const boss = world.boss;
   if (!boss || boss.state === 'dead' || boss.state === 'wreck') return;
@@ -567,6 +588,9 @@ function damageBoss(dmg: number, now: number, ignoreShield = false): void {
           : 'SCUDO ATTIVO — USA PISCIO [F] O FUSTI!'
       );
     }
+    return;
+  }
+  if (!ignoreShield && boss.state === 'staggered' && (boss.staggerGraceUntil ?? 0) > now) {
     return;
   }
 
@@ -679,7 +703,7 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
     for (const en of world.enemies) {
       if (en.state === 'dead') continue;
       if (en.position.distanceTo(dp.position) < 7.0) {
-        en.hp -= 80;
+        en.hp -= 55;
         if (en.hp <= 0) killEnemy(en, 'ESPLOSIONE AMIANTO', 200, 'BOIA ZIO MAN');
       }
     }
@@ -690,18 +714,19 @@ function triggerDestructible(dp: DestructibleProp, pushDir: THREE.Vector3, now: 
       world.boss.position.distanceTo(dp.position) < 9.5
     ) {
       if (world.boss.blackoutActive) {
-        damageBoss(30, now, true);
+        damageBoss(20, now, true);
       } else {
-        if (world.boss.shield > 0) {
+        damageBoss(42, now, true);
+        if (world.boss.hp > 0 && !world.boss.blackoutActive && world.boss.shield > 0) {
           world.boss.shield = 0;
           world.boss.state = 'staggered';
           world.boss.staggerDamageTaken = 0;
           world.boss.shieldDownUntil = now + 5.5;
+          world.boss.staggerGraceUntil = now + 0.25;
           audio.playBossShieldDown();
           audio.playSporca('buaaah', { priority: 'high', volume: 1.05 });
           hud.triggerFlash('SCUDI IN CORTO', 260);
         }
-        damageBoss(60, now, true);
       }
     }
   }
@@ -910,7 +935,7 @@ function fireOrSwing(now: number): void {
       return;
     }
     player.shotgunAmmo--;
-    shotgunCooldown = now + 0.55;
+    shotgunCooldown = now + 0.62;
     audio.playShotgun();
     viewModel.triggerShoot();
     const sSpreadXZ = 0.09 + overDrunk * 0.11;
@@ -920,7 +945,7 @@ function fireOrSwing(now: number): void {
         .clone()
         .add(new THREE.Vector3((Math.random() - 0.5) * sSpreadXZ, (Math.random() - 0.5) * sSpreadY, (Math.random() - 0.5) * sSpreadXZ))
         .normalize();
-      fireRay(pelletDir, 22, now);
+      fireRay(pelletDir, 16, now);
     }
     if (overDrunk > 0) pitch = Math.min(1.15, pitch + 0.075 * overDrunk);
   } else {
@@ -1008,6 +1033,30 @@ function findNearestInteractable(): { label: string; run: () => void } | null {
             audio.playReload();
             hud.pushToast('+12 COLPI BERETTA');
           }
+        },
+      };
+    }
+  }
+
+  if (world.masterTape && world.masterTape.spawned && !world.masterTape.collected && !gameOver) {
+    const d = Math.hypot(world.masterTape.position.x - playerPos.x, world.masterTape.position.z - playerPos.z);
+    if (d < 3.4 && d < bestDist) {
+      bestDist = d;
+      best = {
+        label: '[E] Raccogli il Disco di Enter the Void',
+        run: () => {
+          if (!world.masterTape || world.masterTape.collected || gameOver) return;
+          world.masterTape.collected = true;
+          world.masterTape.mesh.visible = false;
+          player.score += 1500;
+          gameOver = true;
+          running = false;
+          audio.stopPeeLoop();
+          audio.playExplosion();
+          audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
+          if (document.pointerLockElement) document.exitPointerLock();
+          void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
+          finishAndSubmitEndScreen('victory');
         },
       };
     }
@@ -1566,25 +1615,6 @@ function loop(nowMs: number): void {
       }
     }
 
-    // Act 3 Master Tape Victory pickup
-    if (world.masterTape && world.masterTape.spawned && !world.masterTape.collected && !gameOver) {
-      if (
-        Math.hypot(playerPos.x - world.masterTape.position.x, playerPos.z - world.masterTape.position.z) < 2.2
-      ) {
-        world.masterTape.collected = true;
-        world.masterTape.mesh.visible = false;
-        player.score += 1500;
-        gameOver = true;
-        running = false;
-        audio.stopPeeLoop();
-        audio.playExplosion();
-        audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
-        if (document.pointerLockElement) document.exitPointerLock();
-        void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
-        finishAndSubmitEndScreen('victory');
-      }
-    }
-
     for (let i = tracerLines.length - 1; i >= 0; i--) {
       tracerLines[i].life -= dt;
       if (tracerLines[i].life <= 0) {
@@ -1681,6 +1711,7 @@ function loop(nowMs: number): void {
               boss.position.addScaledVector(boss.chargeDir, chargeSpd * dt);
               resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
               boss.mesh.position.set(boss.position.x, 0, boss.position.z);
+              resolveBossBarrelCollision(boss);
               if (dist < boss.radius + 1.0 && t >= boss.attackCooldown) {
                 boss.attackCooldown = t + 1.1;
                 damagePlayer(boss.phase === 2 ? 18 : 14, 0.9);
@@ -1693,6 +1724,7 @@ function loop(nowMs: number): void {
                   boss.position.addScaledVector(toP, (boss.phase === 2 ? 3.8 : 3.0) * dt);
                   resolveCircleAABB(boss.position, boss.radius, world.colliders, world.arenaHalfSize);
                   boss.mesh.position.set(boss.position.x, 0, boss.position.z);
+                  resolveBossBarrelCollision(boss);
                 }
               }
               if (t >= boss.chargeCooldown && dist < 26) {
@@ -1735,8 +1767,12 @@ function loop(nowMs: number): void {
         }
 
         if (en.state === 'dead') {
-          if (rig) animatePS1Humanoid(rig, 'dead', t);
-          else en.mesh.rotation.z = Math.PI * 0.5;
+          if (rig) {
+            if (en.id === 'paron-boss') rig.group.rotation.order = 'YXZ';
+            animatePS1Humanoid(rig, 'dead', t);
+          } else {
+            en.mesh.rotation.z = Math.PI * 0.5;
+          }
           continue;
         }
 
@@ -1775,21 +1811,28 @@ function loop(nowMs: number): void {
           if (t >= en.telegraphUntil) {
             en.state = 'chase';
             const isParonBoss = en.id === 'paron-boss';
-            en.attackCooldown = t + (isParonBoss ? 1.35 : 1.85);
+            en.attackCooldown = t + (isParonBoss ? 1.15 : 1.85);
             const muzzle = en.position.clone().add(new THREE.Vector3(0, 1.35, 0));
             const aim = playerPos.clone().add(new THREE.Vector3(0, -0.25, 0));
             if (hasLineOfSight(muzzle, aim, world.colliders)) {
               const dir = aim.sub(muzzle).normalize();
-              const mesh = new THREE.Mesh(projGeo, projMat);
-              mesh.position.copy(muzzle);
-              world.scene.add(mesh);
-              enemyProjectiles.push({
-                mesh,
-                pos: muzzle,
-                vel: dir.multiplyScalar(isParonBoss ? 20 : 17.5),
-                life: 2.6,
-                dmg: isParonBoss ? 10 : 8,
-              });
+              const angles = isParonBoss ? [-0.1, 0, 0.1] : [0];
+              const speed = isParonBoss ? 22 : 17.5;
+              const dmg = isParonBoss ? 10 : 8;
+              for (const angle of angles) {
+                const shotDir =
+                  angle === 0 ? dir.clone() : dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+                const mesh = new THREE.Mesh(projGeo, projMat);
+                mesh.position.copy(muzzle);
+                world.scene.add(mesh);
+                enemyProjectiles.push({
+                  mesh,
+                  pos: muzzle.clone(),
+                  vel: shotDir.multiplyScalar(speed),
+                  life: 2.6,
+                  dmg,
+                });
+              }
               audio.playGunshot();
             }
           }
