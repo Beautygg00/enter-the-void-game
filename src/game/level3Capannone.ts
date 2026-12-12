@@ -438,19 +438,19 @@ export function buildLevel3Capannone(
   });
 
   // Spritz & Ammo pickups along fields & warehouse sides
-  const pickupList: { kind: 'spritz' | 'ammo' | 'shotgun_ammo'; x: number; z: number }[] = [
+  const pickupList: { kind: 'spritz' | 'ammo'; x: number; z: number }[] = [
     { kind: 'spritz', x: -3.2, z: 24 },
     { kind: 'spritz', x: -18, z: -2 },
     { kind: 'spritz', x: 18, z: -20 },
-    { kind: 'shotgun_ammo', x: 3.5, z: 12 },
-    { kind: 'shotgun_ammo', x: -19, z: -16 },
+    { kind: 'ammo', x: 3.5, z: 12 },
+    { kind: 'ammo', x: -19, z: -16 },
     { kind: 'ammo', x: 19, z: -8 },
   ];
   pickupList.forEach((ep, idx) => {
     const mesh =
       ep.kind === 'spritz'
         ? makeSpritzMesh(models)
-        : makeAmmoMesh(ep.kind === 'shotgun_ammo');
+        : makeAmmoMesh();
     mesh.position.set(ep.x, 0.18, ep.z);
     scene.add(mesh);
     pickups.push({
@@ -459,9 +459,7 @@ export function buildLevel3Capannone(
       label:
         ep.kind === 'spritz'
           ? 'Spritz Campari'
-          : ep.kind === 'shotgun_ammo'
-            ? 'Cartucce Sparachiodi'
-            : 'Munizioni Beretta',
+          : 'Munizioni Beretta',
       position: new THREE.Vector3(ep.x, 0.18, ep.z),
       mesh,
       collected: false,
@@ -948,7 +946,7 @@ export function buildLevel3Capannone(
             { ok: okTape, text: 'Raccogli il Disco di Enter the Void' },
           ],
           readyToAdvance: false,
-          exitHint: 'BLACKOUT! Segui i beacon rossi sul radar e piscia [F] sui quadri!',
+          exitHint: 'BLACKOUT! Segui i beacon rossi sul radar e piscia [F] sui quadri elettrici!',
         };
       }
       if (boss.state === 'wreck' && !okBoss) {

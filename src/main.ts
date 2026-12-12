@@ -126,7 +126,6 @@ const mobile = new MobileControls(hudRoot, {
   onCycleWeapon: () => {
     if (!running || bookOpen || pauseMenuOpen || dialogueQueue.length > 0) return;
     const unlocked: WeaponId[] = ['pistol', 'bottle', 'stick'];
-    if (player.hasShotgun) unlocked.push('shotgun');
     const idx = unlocked.indexOf(player.activeWeapon);
     const next = unlocked[(idx + 1) % unlocked.length];
     selectWeapon(next);
@@ -155,7 +154,6 @@ let xeroxBurst = 0;
 let hurtBurst = 0;
 let hitstopTimer = 0;
 let kickCooldown = 0;
-let shotgunCooldown = 0;
 let yaw = 0;
 let pitch = 0;
 const playerPos = new THREE.Vector3(0, 1.68, 0);
@@ -179,8 +177,6 @@ const player: PlayerState = {
   ammo: 24,
   magAmmo: 12,
   magSize: 12,
-  shotgunAmmo: 16,
-  hasShotgun: false,
   activeWeapon: 'pistol',
   spritzBottles: 2,
   score: 0,
@@ -217,9 +213,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   player.bladder = 0.28;
   player.ammo = 24;
   player.magAmmo = 12;
-  player.shotgunAmmo = 18;
-  player.hasShotgun = startAct >= 2;
-  player.activeWeapon = startAct >= 2 ? 'shotgun' : 'pistol';
+  player.activeWeapon = 'pistol';
   player.spritzBottles = 2;
   player.score = 0;
   player.combo = 1;
@@ -252,7 +246,6 @@ function resetActCounters(act: 1 | 2 | 3): void {
   stats.autoveloxTotal = act === 1 ? 2 : act === 2 ? 1 : 0;
   stats.enemiesDown = 0;
   stats.enemiesTarget = act === 1 ? 4 : act === 2 ? 4 : 0;
-  if (act >= 2) player.hasShotgun = true;
 }
 
 function startDialogue(lines?: DialogueLine[]): void {
@@ -318,10 +311,9 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
       models,
       () => stats,
       () => {
-        player.hasShotgun = true;
-        player.shotgunAmmo += 12;
-        selectWeapon('shotgun');
-        hud.pushToast('+12 CARTUCCE SPARACHIODI [4]');
+        player.ammo += 36;
+        selectWeapon('pistol');
+        hud.pushToast('+36 COLPI BERETTA');
         audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
       }
     );
@@ -340,11 +332,7 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
   pitch = 0;
   hitstopTimer = 0;
   kickCooldown = 0;
-  shotgunCooldown = 0;
 
-  if (act === 2 && !player.hasShotgun) {
-    player.hasShotgun = true;
-  }
   viewModel.setWeapon(player.activeWeapon);
 
   currentTrackSlot = world.instrumentalSlot;
@@ -364,7 +352,7 @@ async function triggerActTransition(nextAct: 2 | 3): Promise<void> {
   const title =
     nextAct === 2 ? 'ATTO 02 // SUPERMERCATO CIANO' : 'ATTO 03 // CAPANNONE AMIANTO';
   const sub =
-    nextAct === 2 ? 'MANHUNT 2 — CARRELLI, GUARDIE E SPARACHIODI' : 'SIAMO IN FALLOUT — LIBERA ENTER THE VOID';
+    nextAct === 2 ? 'MANHUNT 2 — CARRELLI, GUARDIE E ZOMBIE' : 'SIAMO IN FALLOUT — LIBERA ENTER THE VOID';
   hud.showIntermission(title, sub);
   await models.ensureActModels(nextAct);
   await loadAct(nextAct, true);
@@ -488,12 +476,7 @@ function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: st
       volume: 0.98,
     });
   }
-  const dropKind =
-    player.hasShotgun && Math.random() < 0.35
-      ? 'shotgun_ammo'
-      : Math.random() < 0.45
-        ? 'spritz'
-        : 'ammo';
+  const dropKind = Math.random() < 0.45 ? 'spritz' : 'ammo';
   world.spawnPickup(dropKind, en.position);
 }
 
@@ -752,10 +735,6 @@ function drinkSpritz(freeOnTable = false): void {
 }
 
 function selectWeapon(id: WeaponId): void {
-  if (id === 'shotgun' && !player.hasShotgun) {
-    hud.pushToast('SPARACHIODI SBLOCCATO NELL’ATTO 02');
-    return;
-  }
   player.activeWeapon = id;
   viewModel.setWeapon(id);
   audio.playBlip(520);
@@ -928,26 +907,6 @@ function fireOrSwing(now: number): void {
       .normalize();
     if (overDrunk > 0) pitch = Math.min(1.15, pitch + 0.045 * overDrunk);
     fireRay(shotDir, 34, now);
-  } else if (player.activeWeapon === 'shotgun') {
-    if (now < shotgunCooldown) return;
-    if (player.shotgunAmmo <= 0) {
-      selectWeapon('pistol');
-      return;
-    }
-    player.shotgunAmmo--;
-    shotgunCooldown = now + 0.62;
-    audio.playShotgun();
-    viewModel.triggerShoot();
-    const sSpreadXZ = 0.09 + overDrunk * 0.11;
-    const sSpreadY = 0.06 + overDrunk * 0.08;
-    for (let i = 0; i < 5; i++) {
-      const pelletDir = camDir
-        .clone()
-        .add(new THREE.Vector3((Math.random() - 0.5) * sSpreadXZ, (Math.random() - 0.5) * sSpreadY, (Math.random() - 0.5) * sSpreadXZ))
-        .normalize();
-      fireRay(pelletDir, 16, now);
-    }
-    if (overDrunk > 0) pitch = Math.min(1.15, pitch + 0.075 * overDrunk);
   } else {
     viewModel.triggerMelee();
     const isBottle = player.activeWeapon === 'bottle';
@@ -1024,10 +983,6 @@ function findNearestInteractable(): { label: string; run: () => void } | null {
           p.mesh.visible = false;
           if (p.kind === 'spritz') {
             drinkSpritz(true);
-          } else if (p.kind === 'shotgun_ammo') {
-            player.shotgunAmmo += 10;
-            audio.playReload();
-            hud.pushToast('+10 CARTUCCE SPARACHIODI');
           } else {
             player.ammo += 12;
             audio.playReload();
@@ -1212,7 +1167,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') selectWeapon('pistol');
   else if (e.code === 'Digit2') selectWeapon('bottle');
   else if (e.code === 'Digit3') selectWeapon('stick');
-  else if (e.code === 'Digit4') selectWeapon('shotgun');
   else if (e.code === 'KeyQ') drinkSpritz(false);
   else if (e.code === 'KeyG') cycleGraphicsMode(); else if (e.code === 'KeyV' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
     e.preventDefault();
@@ -1586,12 +1540,6 @@ function loop(nowMs: number): void {
           player.ammo += 12;
           audio.playReload();
           hud.pushToast('+12 COLPI BERETTA');
-        } else if (p.kind === 'shotgun_ammo') {
-          p.collected = true;
-          p.mesh.visible = false;
-          player.shotgunAmmo += 10;
-          audio.playReload();
-          hud.pushToast('+10 CARTUCCE SPARACHIODI');
         } else if (p.id.startsWith('drop-')) {
           p.collected = true;
           p.mesh.visible = false;

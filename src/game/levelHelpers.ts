@@ -94,12 +94,12 @@ export function makeSpritzMesh(models?: ModelRegistry): THREE.Group {
   return g;
 }
 
-export function makeAmmoMesh(isShotgun = false): THREE.Group {
+export function makeAmmoMesh(): THREE.Group {
   const g = new THREE.Group();
-  const boxMat = createPS1Material({ color: isShotgun ? 0x6b1e16 : 0x334736 });
+  const boxMat = createPS1Material({ color: 0x334736 });
   const bandMat = createPS1Material({
-    color: isShotgun ? 0xff7722 : 0xffcc11,
-    emissive: isShotgun ? 0x441100 : 0x443300,
+    color: 0xffcc11,
+    emissive: 0x443300,
   });
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.26), boxMat);
   box.position.y = 0.12;
@@ -171,11 +171,11 @@ export function createBurstHelpers(
     }
   };
 
-  const spawnPickup = (kind: 'spritz' | 'ammo' | 'shotgun_ammo', pos: THREE.Vector3): void => {
+  const spawnPickup = (kind: 'spritz' | 'ammo', pos: THREE.Vector3): void => {
     const mesh =
       kind === 'spritz'
         ? makeSpritzMesh(models)
-        : makeAmmoMesh(kind === 'shotgun_ammo');
+        : makeAmmoMesh();
     mesh.position.set(pos.x, 0.18, pos.z);
     scene.add(mesh);
     pickups.push({
@@ -184,9 +184,7 @@ export function createBurstHelpers(
       label:
         kind === 'spritz'
           ? 'Spritz Campari'
-          : kind === 'shotgun_ammo'
-            ? 'Cartucce Sparachiodi'
-            : 'Munizioni Beretta',
+          : 'Munizioni Beretta',
       position: new THREE.Vector3(pos.x, 0.18, pos.z),
       mesh,
       collected: false,

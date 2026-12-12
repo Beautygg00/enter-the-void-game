@@ -11,7 +11,7 @@ export interface ColliderBox {
   kind?: string;
 }
 
-export type WeaponId = 'pistol' | 'bottle' | 'stick' | 'shotgun';
+export type WeaponId = 'pistol' | 'bottle' | 'stick';
 
 export interface PlayerState {
   hp: number;
@@ -21,8 +21,6 @@ export interface PlayerState {
   ammo: number;
   magAmmo: number;
   magSize: number;
-  shotgunAmmo: number;
-  hasShotgun: boolean;
   activeWeapon: WeaponId;
   spritzBottles: number;
   score: number;
@@ -131,7 +129,7 @@ export interface PeePuddle {
 
 export interface PickupEntity {
   id: string;
-  kind: 'spritz' | 'ammo' | 'medkit' | 'shotgun_ammo';
+  kind: 'spritz' | 'ammo' | 'medkit';
   label: string;
   position: THREE.Vector3;
   mesh: THREE.Object3D;
@@ -230,7 +228,7 @@ export interface GameLevel {
   };
   spawnExplosion: (pos: THREE.Vector3, color?: number) => void;
   spawnGlassBurst: (pos: THREE.Vector3, color?: number) => void;
-  spawnPickup: (kind: 'spritz' | 'ammo' | 'shotgun_ammo', pos: THREE.Vector3) => void;
+  spawnPickup: (kind: 'spritz' | 'ammo', pos: THREE.Vector3) => void;
   setBlackout?: (active: boolean) => void;
   spawnParonBoss?: (origin: THREE.Vector3) => EnemyEntity;
   updateEffects: (dt: number, elapsed: number) => void;

@@ -44,7 +44,7 @@
 
 **ENTER THE VOID — Conselve Bootleg** è uno sparatutto in prima persona arcade in stile **PS1/PS2** sviluppato per **Patrizia Artengo Edizioni**.
 
-Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the Void* dentro un SUV blindato nel cuore della bassa padovana. Armato di **Beretta**, **bottiglia di Campari**, **bastone**, **Sparachiodi**, **Spritz** e della tua **vescica** (perfetta per far scivolare i nemici e mandare in corto l'elettronica), devi attraversare tutta Conselve insieme al collettivo PAE per riprenderti il disco e trasmettere la diretta finale su **TeleConselve**.
+Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the Void* dentro un SUV blindato nel cuore della bassa padovana. Armato di **Beretta**, **bottiglia di Campari**, **bastone**, **Spritz** e della tua **vescica** (perfetta per far scivolare i nemici e mandare in corto l'elettronica), devi attraversare tutta Conselve insieme al collettivo PAE per riprenderti il disco e trasmettere la diretta finale su **TeleConselve**.
 
 ---
 
@@ -53,7 +53,7 @@ Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the 
 1. **Atto 01 — Piazza Conselve (PD)**
    Hub notturno costruito sul layout reale della piazza: dialogo iniziale con **No Label**, collettivo PAE (`Joaquim Merdavic`, `sickMatteo665½`, `La Serte`, `El vecio Maritan`), sbirri, paroni, auto parcheggiate con allarme, **2 Autovelox** da mandare in corto col piscio `[F]` e l'accesso al Supermercato Ciano.
 2. **Atto 02 — Supermercato Ciano**
-   Corsie al neon ciano, sbirri e guardie, **carrelli della spesa calciabili** `[V]` contro i nemici, sblocco dello **Sparachiodi `[4]`**, cassa automatica da friggere col piscio e fuga verso l'uscita nord.
+   Corsie al neon ciano, sbirri e guardie, **carrelli della spesa calciabili** `[V]` contro i nemici, cassa automatica da friggere col piscio e fuga verso l'uscita nord.
 3. **Atto 03 — Campi & Capannone Amianto**
    Campagna veneta nella nebbia con **Midori Sovietica**, il DJ set live di **No Label** alla console *Veneto d'Acciaio*, cani randagi, **fusti d'amianto esplosivi** e lo scontro finale contro il Boss **SUV Blindato** (abbassa gli scudi col piscio o facendo saltare i fusti), fino al recupero del **disco** di *Enter the Void*.
 
@@ -78,7 +78,7 @@ Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the 
 | `F` / `Click Destro` | Piscia (pozze scivolose + cortocircuito autovelox, casse e scudi) |
 | `V` / `Shift` | Calcio / Lancia carrelli nel Supermercato |
 | `Q` | Bevi Spritz (Turbo + Cura + filtro audio) |
-| `1` – `4` | Cambia arma (`1` Beretta, `2` Bottiglia Campari, `3` Bastone, `4` Sparachiodi) |
+| `1` – `3` | Cambia arma (`1` Beretta, `2` Bottiglia Campari, `3` Bastone) |
 | `R` | Ricarica |
 | `E` | Parla / Interagisci |
 | `TAB` | Apri / Chiudi il **Libro Nero PAE** |

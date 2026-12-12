@@ -53,7 +53,7 @@ function makeShoppingCart(): THREE.Group {
 export function buildLevel2Supermercato(
   models: ModelRegistry,
   _getStats: () => LevelStats,
-  onUnlockShotgun: () => void
+  onLaSerteSupply: () => void
 ): GameLevel {
   const scene = new THREE.Scene();
   // Radioactive cyan-mint supermarket atmosphere (MANHUNT 2 music video!)
@@ -321,20 +321,20 @@ export function buildLevel2Supermercato(
     });
   });
 
-  // Spritz & Shotgun/Pistol Ammo Pickups
-  const pickupCoords: { kind: 'spritz' | 'ammo' | 'shotgun_ammo'; x: number; z: number }[] = [
+  // Spritz & Pistol Ammo Pickups
+  const pickupCoords: { kind: 'spritz' | 'ammo'; x: number; z: number }[] = [
     { kind: 'spritz', x: -1.5, z: 14 },
     { kind: 'spritz', x: -14, z: 0 },
     { kind: 'spritz', x: 14, z: -2 },
-    { kind: 'shotgun_ammo', x: 3.5, z: 14 },
-    { kind: 'shotgun_ammo', x: -14, z: -10 },
+    { kind: 'ammo', x: 3.5, z: 14 },
+    { kind: 'ammo', x: -14, z: -10 },
     { kind: 'ammo', x: 14, z: 10 },
   ];
   pickupCoords.forEach((ep, idx) => {
     const mesh =
       ep.kind === 'spritz'
         ? makeSpritzMesh(models)
-        : makeAmmoMesh(ep.kind === 'shotgun_ammo');
+        : makeAmmoMesh();
     mesh.position.set(ep.x, 0.18, ep.z);
     scene.add(mesh);
     pickups.push({
@@ -343,17 +343,15 @@ export function buildLevel2Supermercato(
       label:
         ep.kind === 'spritz'
           ? 'Spritz Campari'
-          : ep.kind === 'shotgun_ammo'
-            ? 'Cartucce Sparachiodi'
-            : 'Munizioni Beretta',
+          : 'Munizioni Beretta',
       position: new THREE.Vector3(ep.x, 0.18, ep.z),
       mesh,
       collected: false,
     });
   });
 
-  // NPC: La Serte behind the counter (gifts [4] Sparachiodi / Pompa!)
-  let shotgunGiven = false;
+  // NPC: La Serte behind the counter (gifts Beretta ammo)
+  let supplyGiven = false;
   const laserteRig =
     models.createCharacterRigSync('laserte') ??
     createPS1Humanoid({
@@ -388,16 +386,16 @@ export function buildLevel2Supermercato(
     interactRadius: 4.2,
     talked: false,
     onInteract: (): DialogueLine[] => {
-      if (!shotgunGiven) {
-        shotgunGiven = true;
-        onUnlockShotgun();
+      if (!supplyGiven) {
+        supplyGiven = true;
+        onLaSerteSupply();
       }
       return [
         {
           speaker: 'LA SERTE',
           color: '#ff3b4e',
           voiceId: 'laserte_act2_1',
-          text: 'Bocia, sei dentro al Supermercato Ciano! Prendi questo Sparachiodi [4] e sfonda le corsie.',
+          text: 'Bocia, sei dentro al Supermercato Ciano! Prendi questi colpi e sfonda le corsie.',
         },
         {
           speaker: 'LA SERTE',
@@ -446,8 +444,8 @@ export function buildLevel2Supermercato(
       position: new THREE.Vector3(ed.x, 0, ed.z),
       velocity: new THREE.Vector3(),
       knockbackVel: new THREE.Vector3(),
-      hp: ed.kind === 'paron' ? 85 : 70,
-      maxHp: ed.kind === 'paron' ? 85 : 70,
+      hp: ed.kind === 'paron' ? 150 : 120,
+      maxHp: ed.kind === 'paron' ? 150 : 120,
       radius: 0.55,
       height: 1.9,
       state: 'patrol',
@@ -507,7 +505,7 @@ export function buildLevel2Supermercato(
         speaker: 'LA SERTE (SUPERMERCATO CIANO)',
         color: '#ff3b4e',
         voiceId: 'laserte_act2_1',
-        text: 'Eccoci dentro al Supermercato Ciano. Prendi questo Sparachiodi [4] e sfonda le corsie!',
+        text: 'Eccoci dentro al Supermercato Ciano. Prendi questi colpi e sfonda le corsie!',
       },
       {
         speaker: 'LA SERTE (SUPERMERCATO CIANO)',
@@ -528,7 +526,7 @@ export function buildLevel2Supermercato(
         readyToAdvance,
         exitHint: readyToAdvance
           ? '-> VAI ALL’USCITA NORD (CAMPI)'
-          : 'Calcia i carrelli [V] · Sparachiodi [4]',
+          : 'Calcia i carrelli [V] · Piscia su una cassa [F]',
       };
     },
     spawnExplosion,

@@ -623,36 +623,6 @@ export class AudioEngine {
     osc.stop(now + 0.09);
   }
 
-  public playShotgun(): void {
-    if (!this.ctx || !this.masterGain) return;
-    const now = this.ctx.currentTime;
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = this.createNoiseBuffer(0.35);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(2200, now);
-    lp.frequency.exponentialRampToValueAtTime(140, now + 0.3);
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.85, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-    noise.connect(lp);
-    lp.connect(ng);
-    ng.connect(this.masterGain);
-    noise.start(now);
-
-    const punch = this.ctx.createOscillator();
-    punch.type = 'sawtooth';
-    punch.frequency.setValueAtTime(140, now);
-    punch.frequency.exponentialRampToValueAtTime(32, now + 0.18);
-    const pg = this.ctx.createGain();
-    pg.gain.setValueAtTime(0.65, now);
-    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-    punch.connect(pg);
-    pg.connect(this.masterGain);
-    punch.start(now);
-    punch.stop(now + 0.2);
-  }
-
   public playCartCrash(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;

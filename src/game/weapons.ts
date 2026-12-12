@@ -32,11 +32,9 @@ export class ViewModelController {
   private readonly pistolGroup = new THREE.Group();
   private readonly bottleGroup = new THREE.Group();
   private readonly stickGroup = new THREE.Group();
-  private readonly shotgunGroup = new THREE.Group();
   private readonly spritzGroup = new THREE.Group();
   private readonly kickGroup = new THREE.Group();
   private readonly muzzleFlash: THREE.Mesh;
-  private readonly shotgunFlash: THREE.Mesh;
 
   private recoilTimer = 0;
   private meleeTimer = 0;
@@ -130,22 +128,6 @@ export class ViewModelController {
     this.stickGroup.position.set(0.3, -0.22, -0.46);
     this.stickGroup.rotation.set(-0.55, 0.15, 0.12);
 
-    // 4. Sparachiodi / Pompa Industriale (given by La Serte in Act 2!)
-    const sgBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.085, 0.56), metalMat);
-    const sgTube = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.05, 0.44), highlightMat);
-    sgTube.position.set(0, -0.06, -0.03);
-    const sgPump = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.18), createPS1Material({ color: 0xdd4411, snap: false }));
-    sgPump.position.set(0, -0.065, -0.08);
-    const sgBody = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, 0.24), gripMat);
-    sgBody.position.set(0, -0.03, 0.18);
-    this.shotgunFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), flashMat);
-    this.shotgunFlash.position.set(0, 0.01, -0.35);
-    this.shotgunFlash.visible = false;
-    const sgHand = makeForearmHand();
-    sgHand.position.set(0, -0.02, 0.08);
-    this.shotgunGroup.add(sgBarrel, sgTube, sgPump, sgBody, this.shotgunFlash, sgHand);
-    this.shotgunGroup.position.set(0.25, -0.24, -0.42);
-
     // Left-hand Spritz Campari glass
     const spritzLiquid = createPS1Material({ color: 0xff4c18, emissive: 0x661a00, snap: false });
     const cupGlass = createPS1Material({ color: 0xe6f8ff, transparent: true, opacity: 0.6, snap: false });
@@ -184,7 +166,6 @@ export class ViewModelController {
       this.pistolGroup,
       this.bottleGroup,
       this.stickGroup,
-      this.shotgunGroup,
       this.spritzGroup,
       this.kickGroup
     );
@@ -209,18 +190,12 @@ export class ViewModelController {
     this.pistolGroup.visible = id === 'pistol';
     this.bottleGroup.visible = id === 'bottle';
     this.stickGroup.visible = id === 'stick';
-    this.shotgunGroup.visible = id === 'shotgun';
   }
 
   public triggerShoot(): void {
     this.recoilTimer = 0.18;
-    if (this.activeWeapon === 'shotgun') {
-      this.shotgunFlash.visible = true;
-      this.shotgunFlash.rotation.z = Math.random() * Math.PI;
-    } else {
-      this.muzzleFlash.visible = true;
-      this.muzzleFlash.rotation.z = Math.random() * Math.PI;
-    }
+    this.muzzleFlash.visible = true;
+    this.muzzleFlash.rotation.z = Math.random() * Math.PI;
   }
 
   public triggerMelee(): void {
@@ -245,7 +220,6 @@ export class ViewModelController {
       this.recoilTimer = Math.max(0, this.recoilTimer - dt);
       if (this.recoilTimer < 0.11) {
         this.muzzleFlash.visible = false;
-        this.shotgunFlash.visible = false;
       }
     }
 
@@ -273,8 +247,6 @@ export class ViewModelController {
     const r = this.recoilTimer / 0.18;
     this.pistolGroup.position.set(0.26 + sway, -0.23 + bob + r * 0.04, -0.45 + r * 0.11);
     this.pistolGroup.rotation.x = r * 0.48;
-    this.shotgunGroup.position.set(0.25 + sway, -0.24 + bob + r * 0.06, -0.42 + r * 0.17);
-    this.shotgunGroup.rotation.x = r * 0.52;
 
     const swing = this.meleeTimer > 0 ? Math.sin((1 - this.meleeTimer / 0.28) * Math.PI) : 0;
     if (this.activeWeapon === 'bottle') {

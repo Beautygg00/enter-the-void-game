@@ -140,7 +140,7 @@ export class GameHUD {
       <div class="hud-bottom-left" id="hud-bl" style="display:none">
         <div id="weapon-label" style="font-weight:bold;color:#ffaa33">[1] BERETTA DELLO SBIRRO</div>
         <div id="ammo-label" style="font-size:15px;font-weight:bold;margin-top:2px">12 / 24</div>
-        <div style="font-size:10px;color:#9aa4ad;margin-top:4px">[Q] Spritz · [F/DX] Piscia · [V] Calcio · [1-4] Armi</div>
+        <div style="font-size:10px;color:#9aa4ad;margin-top:4px">[Q] Spritz · [F/DX] Piscia · [V] Calcio · [1-3] Armi</div>
       </div>
 
       <div class="hud-bottom-right" id="hud-br" style="display:none">
@@ -273,7 +273,7 @@ export class GameHUD {
             <div><b>Q</b> — Bevi Spritz (Turbo + Cura)</div>
             <div><b>F / Click DX</b> — Piscia (Pozze + Corto)</div>
             <div><b>E / TAB</b> — Parla / Libro Nero PAE</div>
-            <div><b>1-4 / R / G</b> — Armi / Ricarica / PS2-HD</div>
+            <div><b>1-3 / R / G</b> — Armi / Ricarica / PS2-HD</div>
             <div><b>N / M</b> — Cambia Traccia / Mute</div>
             <div><b>P / ESC</b> — Pausa / Menu</div>
           </div>
@@ -608,7 +608,7 @@ export class GameHUD {
       </div>
       <div class="book-grid">
         <div class="book-card"><b>NO LABEL</b><br/>Produttore di Veneto d’Acciaio, Cyberpadania e fondatore di Patrizia Artengo Edizioni. Ti ha messo in mano il fascicolo sotto i portici di Conselve.</div>
-        <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio, ha un legame controverso col paròn dell’amianto. Ti apre il passaggio al Supermercato Ciano e ti passa lo Sparachiodi [4].</div>
+        <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio, ha un legame controverso col paròn dell’amianto. Ti apre il passaggio al Supermercato Ciano e ti rifornisce di colpi.</div>
         <div class="book-card"><b>SICKMATTEO665½</b><br/>La costola bolognese di Veneto d’Acciaio. Occhialini ovali, cargo, Salomon. La sua gentilezza contrasta l’eteropessimismo.</div>
         <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Grezzo liricista contemporaneo, unico membro di Veneto d’Acciaio riemigrato in Lombardia. Tifa Fleximan.</div>
         <div class="book-card"><b>EL VECIO MARITAN</b><br/>Custode dei campi veneti col bastone contro i cani randagi.</div>
@@ -724,7 +724,7 @@ export class GameHUD {
       this.bossHudEl.style.display = 'block';
       if (world.boss.blackoutActive) {
         const fried = world.autoveloxes.filter((a) => a.destroyed).length;
-        this.bossNameEl.textContent = `BLACKOUT! PISCIA SUI QUADRI (${fried}/${world.autoveloxes.length})`;
+        this.bossNameEl.textContent = `BLACKOUT! PISCIA SUI QUADRI ELETTRICI (${fried}/${world.autoveloxes.length})`;
       } else if (world.boss.state === 'staggered') {
         this.bossNameEl.textContent = 'SCUDI IN CORTO — COLPISCI ORA!';
       } else if (world.boss.phase === 2) {
@@ -751,9 +751,6 @@ export class GameHUD {
     } else if (player.activeWeapon === 'stick') {
       this.weaponLabel.textContent = '[3] BASTONE DEL VECIO';
       this.ammoLabel.textContent = 'MISCHIA (ANTI-CANI)';
-    } else {
-      this.weaponLabel.textContent = '[4] SPARACHIODI / POMPA';
-      this.ammoLabel.textContent = `${player.shotgunAmmo} CARTUCCE`;
     }
 
     this.actTitleEl.textContent = world.shortTitle;
