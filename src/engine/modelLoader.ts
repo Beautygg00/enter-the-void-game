@@ -11,7 +11,36 @@ interface ModelManifest {
   };
 }
 
-const ACT3_ONLY_KEYS = new Set(['midori', 'suv-paron', 'paron-boss']);
+const ACT2_ONLY_KEYS = new Set([
+  'km-shopping-cart',
+  'km-freezer',
+  'km-fridge',
+  'km-cash-register',
+  'km-display-fruit',
+  'km-display-bread',
+  'km-shelf-boxes',
+  'km-shelf-bags',
+  'km-shelf-end',
+  'km-basket',
+  'km-bottle-return',
+  'prop-wet-floor',
+  'prop-cctv',
+  'prop-extinguisher',
+  'prop-pallet-boxes',
+]);
+const ACT3_ONLY_KEYS = new Set([
+  'midori',
+  'suv-paron',
+  'paron-boss',
+  'prop-hay-bale',
+  'prop-tractor',
+  'prop-generator',
+  'prop-guardhouse',
+  'prop-skip-dumpster',
+  'prop-asbestos-stack',
+  'prop-tire-stack',
+  'prop-pylon',
+]);
 
 export type ModelProgressCallback = (loaded: number, total: number, key: string) => void;
 
@@ -23,7 +52,7 @@ export class ModelRegistry {
   private readonly inFlight = new Map<string, Promise<THREE.Object3D | null>>();
   private manifestPromise: Promise<void> | null = null;
   private coreInitPromise: Promise<void> | null = null;
-  private act3Promise: Promise<void> | null = null;
+  private readonly actPromises = new Map<number, Promise<void>>();
   private coreLoadedCount = 0;
   private coreTotalCount = 0;
 
@@ -44,7 +73,9 @@ export class ModelRegistry {
 
   public async init(onProgress?: ModelProgressCallback): Promise<void> {
     await this.ensureManifest();
-    const coreKeys = Object.keys(this.manifest).filter((k) => !ACT3_ONLY_KEYS.has(k));
+    const coreKeys = Object.keys(this.manifest).filter(
+      (k) => !ACT2_ONLY_KEYS.has(k) && !ACT3_ONLY_KEYS.has(k)
+    );
     this.coreTotalCount = coreKeys.length;
 
     if (this.coreInitPromise) {
@@ -65,13 +96,16 @@ export class ModelRegistry {
   }
 
   public async ensureActModels(act: 1 | 2 | 3, onProgress?: ModelProgressCallback): Promise<void> {
-    if (act !== 3) return;
+    if (act === 1) return;
     await this.ensureManifest();
-    if (this.act3Promise) return this.act3Promise;
-    const act3Keys = Object.keys(this.manifest).filter((k) => ACT3_ONLY_KEYS.has(k));
-    if (act3Keys.length === 0) return;
-    this.act3Promise = this.preloadCharacters(act3Keys, onProgress);
-    return this.act3Promise;
+    const existing = this.actPromises.get(act);
+    if (existing) return existing;
+    const keySet = act === 2 ? ACT2_ONLY_KEYS : ACT3_ONLY_KEYS;
+    const actKeys = Object.keys(this.manifest).filter((k) => keySet.has(k));
+    if (actKeys.length === 0) return;
+    const p = this.preloadCharacters(actKeys, onProgress);
+    this.actPromises.set(act, p);
+    return p;
   }
 
   public async preloadCharacters(keys: string[], onProgress?: ModelProgressCallback): Promise<void> {

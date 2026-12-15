@@ -487,7 +487,45 @@ export function buildLevel1Conselve(
     scene.add(pole, bulb, cone, pl);
   }
 
-  // Veneto Piazza Life: Trees, Benches, Cassonetti Bins, Bicycles, 90s Edicola
+  // Veneto Piazza Life: Trees (upgraded to Kenney CC0 retro-urban GLB), Benches, Cassonetti Bins, Bicycles, 90s Edicola
+  const placeProp = (
+    key: string,
+    x: number,
+    z: number,
+    ry = 0,
+    opts?: { y?: number; shadow?: number; collider?: { hw: number; hd: number; h: number }; fallback?: THREE.Object3D }
+  ): THREE.Group => {
+    const g = new THREE.Group();
+    if (opts?.fallback) g.add(opts.fallback);
+    const sh = opts?.shadow ? makeBlobShadow(opts.shadow) : null;
+    if (sh) g.add(sh);
+    g.position.set(x, opts?.y ?? 0, z);
+    g.rotation.y = ry;
+    scene.add(g);
+    models.tryGetModel(key).then((custom) => {
+      if (custom) {
+        g.clear();
+        g.add(custom);
+        if (sh) g.add(sh);
+      }
+    });
+    if (opts?.collider) {
+      const c = Math.abs(Math.cos(ry));
+      const s = Math.abs(Math.sin(ry));
+      const ex = c * opts.collider.hw + s * opts.collider.hd;
+      const ez = s * opts.collider.hw + c * opts.collider.hd;
+      colliders.push({
+        id: `prop-${key}-${Math.round(x)}-${Math.round(z)}`,
+        minX: x - ex,
+        maxX: x + ex,
+        minZ: z - ez,
+        maxZ: z + ez,
+        maxY: opts.collider.h,
+      });
+    }
+    return g;
+  };
+
   const trunkMat = createPS1Material({ color: 0x4d3423 });
   const leafMat = createPS1Material({ color: 0x2a4528 });
   const treeCoords: [number, number][] = [
@@ -496,54 +534,221 @@ export function buildLevel1Conselve(
     [13, 4],
     [-12, 24],
     [2, 28],
+    [-19, 17],
+    [15, -34],
+    [-19, -36],
   ];
   for (const [tx, tz] of treeCoords) {
-    const tGroup = new THREE.Group();
+    const fallback = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 3.2, 6), trunkMat);
     trunk.position.y = 1.6;
     const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 0), leafMat);
     crown1.position.set(0, 3.9, 0);
     const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), leafMat);
     crown2.position.set(0.8, 3.3, 0.5);
-    tGroup.add(trunk, crown1, crown2, makeBlobShadow(1.8));
-    tGroup.position.set(tx, 0, tz);
-    scene.add(tGroup);
-    colliders.push({ id: `tree-${tx}-${tz}`, minX: tx - 0.5, maxX: tx + 0.5, minZ: tz - 0.5, maxZ: tz + 0.5, maxY: 4.0 });
+    fallback.add(trunk, crown1, crown2);
+    placeProp('ku-tree', tx, tz, (tx * 0.7 + tz) % Math.PI, {
+      shadow: 1.8,
+      collider: { hw: 0.5, hd: 0.5, h: 4.0 },
+      fallback,
+    });
   }
 
-  // Benches & Green Cassonetti trash bins
+  // Benches (Kenney CC0 retro-urban) & Green Cassonetti trash bins + trash bags
   const benchWoodMat = createPS1Material({ color: 0x7d4c2a });
   for (const [bx, bz, ry] of [
     [-8, 6, 0.2],
     [8, -4, -0.3],
     [-6, -22, 0],
     [6, 22, Math.PI],
+    [-2.5, 4.5, Math.PI / 2],
+    [15.5, -2.5, -Math.PI / 2],
   ]) {
-    const bGroup = new THREE.Group();
+    const fallback = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.6), benchWoodMat);
     seat.position.y = 0.48;
     const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.5, 0.12), benchWoodMat);
     back.position.set(0, 0.78, -0.24);
-    bGroup.add(seat, back, makeBlobShadow(0.95));
-    bGroup.position.set(bx, 0, bz);
-    bGroup.rotation.y = ry;
-    scene.add(bGroup);
+    fallback.add(seat, back);
+    placeProp('ku-bench', bx, bz, ry, { shadow: 0.95, fallback });
   }
 
   const binMat = createPS1Material({ color: 0x1e5c32 });
-  for (const [cx, cz] of [
-    [-21, -15],
-    [18, -14],
-    [16, 15],
-  ]) {
-    const bin = new THREE.Group();
+  const bagMat = createPS1Material({ color: 0x15171a });
+  const dumpsterSpots: [number, number, number, boolean][] = [
+    [-21, -15, 0.1, false],
+    [18, -14, -Math.PI / 2, true],
+    [16, 15, Math.PI / 2, false],
+    [-39, 4, Math.PI / 2, true],
+  ];
+  for (const [cx, cz, ry, isOpen] of dumpsterSpots) {
+    const fallback = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.15, 0.95), binMat);
     body.position.y = 0.6;
     const lid = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.15, 1.0), trimMat);
     lid.position.y = 1.22;
-    bin.add(body, lid, makeBlobShadow(0.9));
-    bin.position.set(cx, 0, cz);
-    scene.add(bin);
+    fallback.add(body, lid);
+    placeProp(isOpen ? 'ku-dumpster-open' : 'ku-dumpster-closed', cx, cz, ry, {
+      shadow: 0.95,
+      collider: { hw: 0.72, hd: 0.55, h: 1.3 },
+      fallback,
+    });
+    // Scattered black garbage bags next to each dumpster
+    for (const [ox, oz, r] of [
+      [0.9, 0.25, 0.24],
+      [0.72, -0.35, 0.2],
+    ]) {
+      const bag = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), bagMat);
+      bag.scale.set(1.1, 0.85, 1.0);
+      bag.position.set(cx + ox, r * 0.75, cz + oz);
+      scene.add(bag);
+    }
+  }
+
+  // Italian Urban Props (Sculta + Kenney CC0 mix): Phone booths, Bus shelter, Vespas, Postboxes, Planters, Trash cans, Beer crates, Traffic lights
+  placeProp('prop-phone-booth', -14.8, -20.6, 0, {
+    shadow: 0.85,
+    collider: { hw: 0.55, hd: 0.55, h: 2.35 },
+  });
+  placeProp('prop-phone-booth', 14.2, 19.6, -Math.PI / 2, {
+    shadow: 0.85,
+    collider: { hw: 0.55, hd: 0.55, h: 2.35 },
+  });
+
+  placeProp('prop-bus-shelter', 8.0, -37.2, 0, {
+    shadow: 2.0,
+    collider: { hw: 1.75, hd: 0.75, h: 2.5 },
+  });
+
+  placeProp('prop-vespa', -18.8, -5.5, 0.55, {
+    shadow: 0.75,
+    collider: { hw: 0.42, hd: 0.85, h: 1.1 },
+  });
+  placeProp('prop-vespa', -18.8, 11.2, 2.35, {
+    shadow: 0.75,
+    collider: { hw: 0.42, hd: 0.85, h: 1.1 },
+  });
+  placeProp('prop-vespa', 5.0, -1.8, -0.7, {
+    shadow: 0.75,
+    collider: { hw: 0.42, hd: 0.85, h: 1.1 },
+  });
+
+  placeProp('prop-postbox', -17.6, -21.2, 0, {
+    shadow: 0.35,
+    collider: { hw: 0.28, hd: 0.25, h: 1.5 },
+  });
+  placeProp('prop-postbox', 4.6, -3.5, Math.PI / 2, {
+    shadow: 0.35,
+    collider: { hw: 0.28, hd: 0.25, h: 1.5 },
+  });
+
+  // Concrete Venetian Planters (arredo urbano + low tactical cover, clear of cars/bollards!)
+  for (const [px, pz, ry] of [
+    [-10.5, 2.5, 0],
+    [8.5, 4.5, 0],
+    [-10.5, 13.5, 0],
+    [15.5, -14.5, Math.PI / 2],
+    [15.5, -23.5, Math.PI / 2],
+    [-22.5, -18.8, 0],
+  ]) {
+    placeProp('prop-planter', px, pz, ry, {
+      shadow: 0.95,
+      collider: { hw: 0.74, hd: 0.42, h: 1.1 },
+    });
+  }
+
+  // Street Trash Cans (Cestini urbani)
+  for (const [tx, tz, ry] of [
+    [-6.3, 6.2, 0.2],
+    [9.6, -4.0, -0.3],
+    [0.5, -2.5, 0],
+    [11.2, -37.2, 0],
+    [-19.2, 9.8, Math.PI / 2],
+  ]) {
+    placeProp('prop-trash-can', tx, tz, ry, { shadow: 0.32 });
+  }
+
+  // Beer crates stacked beside Bar dei Portici
+  placeProp('prop-beer-crates', -22.8, -8.2, 0.15, { shadow: 0.55 });
+  placeProp('prop-beer-crates', -22.8, 12.2, -0.4, { shadow: 0.55 });
+
+  // Traffic lights at Via Roma / Via Matteotti intersection & road barriers near side alleys
+  placeProp('ku-traffic-light', -5.6, -14.8, 0, {
+    shadow: 0.4,
+    collider: { hw: 0.22, hd: 0.22, h: 3.8 },
+  });
+  placeProp('ku-traffic-light', 6.4, -5.2, Math.PI, {
+    shadow: 0.4,
+    collider: { hw: 0.22, hd: 0.22, h: 3.8 },
+  });
+  placeProp('ku-barrier', -38.5, -22.5, 0.25, {
+    shadow: 0.8,
+    collider: { hw: 0.85, hd: 0.35, h: 0.9 },
+  });
+  placeProp('ku-barrier', 36.5, -15.0, Math.PI / 2 - 0.15, {
+    shadow: 0.8,
+    collider: { hw: 0.85, hd: 0.35, h: 0.9 },
+  });
+
+  // Glowing "T" Tabacchi Sign on Bar dei Portici + Bacheca Comunale + Piazza Bollards + Overhead Cables
+  const tabacchiSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.95, 0.65),
+    createPS1Material({
+      map: makeSignTexture('T', 'TABACCHI', '#0a1d4a', '#ffffff', '#ffdd44'),
+      unlit: true,
+    })
+  );
+  tabacchiSign.position.set(-23.2, 3.7, 11.4);
+  const tabacchiBracket = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.08), poleMat);
+  tabacchiBracket.position.set(-23.6, 3.7, 11.4);
+  scene.add(tabacchiSign, tabacchiBracket);
+
+  // Bacheca Comunale (noticeboard in front of Municipio)
+  const bacheca = new THREE.Group();
+  const bPostL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 0.1), poleMat);
+  bPostL.position.set(-1.1, 1.0, 0);
+  const bPostR = bPostL.clone();
+  bPostR.position.x = 1.1;
+  const bBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(2.3, 1.15, 0.14),
+    createPS1Material({
+      map: makeSignTexture('COMUNE CONSELVE', 'SAGRA & LIVE PAE', '#e6dec8', '#1c1a18', '#5c3c20'),
+      unlit: true,
+    })
+  );
+  bBoard.position.y = 1.45;
+  bacheca.add(bPostL, bPostR, bBoard, makeBlobShadow(1.1));
+  bacheca.position.set(-28.5, 0, -21.2);
+  scene.add(bacheca);
+
+  // Cast-iron bollards lining Municipio & Duomo edge
+  const bollardGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.85, 6);
+  for (let bx = -32; bx <= -16; bx += 4) {
+    const bol = new THREE.Mesh(bollardGeo, poleMat);
+    bol.position.set(bx, 0.425, -20.0);
+    scene.add(bol);
+  }
+
+  // Overhead cables strung between Piazza streetlamps (zero collider, huge atmosphere!)
+  const cableMat = new THREE.LineBasicMaterial({ color: 0x1a1e24 });
+  const cablePairs: [[number, number], [number, number]][] = [
+    [[-14, -12], [14, -12]],
+    [[-14, 14], [14, 14]],
+    [[-14, -12], [-14, 14]],
+    [[14, -12], [14, 14]],
+    [[-14, -12], [0, -28]],
+    [[14, -12], [0, -28]],
+    [[-14, 14], [0, 28]],
+    [[14, 14], [0, 28]],
+  ];
+  for (const [[x1, z1], [x2, z2]] of cablePairs) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const sag = Math.sin(t * Math.PI) * 0.95;
+      pts.push(new THREE.Vector3(x1 + (x2 - x1) * t, 6.05 - sag, z1 + (z2 - z1) * t));
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), cableMat));
   }
 
   // 2 Parked Low-Poly Bicycles by the Bar & Duomo
@@ -811,8 +1016,8 @@ export function buildLevel1Conselve(
   ];
   roadSignDefs.forEach((rs, idx) => {
     const signGroup = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), poleMat);
-    post.position.y = 1.15;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), poleMat);
+    post.position.y = 0.8;
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.95, 0.06),
       createPS1Material({

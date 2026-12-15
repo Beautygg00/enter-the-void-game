@@ -299,6 +299,269 @@ export function buildLevel3Capannone(
   concreteFloor.position.set(0, 0.01, -15);
   scene.add(concreteFloor);
 
+  // === ACT 3 EXTERIOR: CYBERPADANIA / BASSA VENETA FIELDS & INDUSTRIAL YARD ===
+  const placeExtProp = (
+    key: string,
+    x: number,
+    z: number,
+    ry = 0,
+    opts?: { y?: number; shadow?: number; collider?: { hw: number; hd: number; h: number } }
+  ): THREE.Group => {
+    const g = new THREE.Group();
+    const sh = opts?.shadow ? makeBlobShadow(opts.shadow) : null;
+    if (sh) g.add(sh);
+    g.position.set(x, opts?.y ?? 0, z);
+    g.rotation.y = ry;
+    scene.add(g);
+    models.tryGetModel(key).then((custom) => {
+      if (custom) {
+        g.clear();
+        g.add(custom);
+        if (sh) g.add(sh);
+      }
+    });
+    if (opts?.collider) {
+      const c = Math.abs(Math.cos(ry));
+      const s = Math.abs(Math.sin(ry));
+      const ex = c * opts.collider.hw + s * opts.collider.hd;
+      const ez = s * opts.collider.hw + c * opts.collider.hd;
+      colliders.push({
+        id: `a3prop-${key}-${Math.round(x)}-${Math.round(z)}`,
+        minX: x - ex,
+        maxX: x + ex,
+        minZ: z - ez,
+        maxZ: z + ez,
+        maxY: opts.collider.h,
+      });
+    }
+    return g;
+  };
+
+  // Roadside utility poles + sodium lamps + sagging overhead power lines
+  const poleWoodMat = createPS1Material({ color: 0x42352a });
+  const rustMetalMat = createPS1Material({ color: 0x5c3624 });
+  const extBulbMat = createPS1Material({ color: 0xffc866, unlit: true });
+  const extCableMat = new THREE.LineBasicMaterial({ color: 0x16191e });
+  let extFlickerLight: THREE.PointLight | null = null;
+  const poleZs = [36, 26, 16, 7.2];
+  for (const side of [-1, 1]) {
+    const px = side * 5.2;
+    for (let i = 0; i < poleZs.length; i++) {
+      const pz = poleZs[i];
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 6.4, 6), poleWoodMat);
+      pole.position.set(px, 3.2, pz);
+      const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.12), poleWoodMat);
+      crossArm.position.set(px, 6.0, pz);
+      scene.add(pole, crossArm);
+
+      if ((side === -1 && (i === 0 || i === 2)) || (side === 1 && (i === 1 || i === 3))) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.35), extBulbMat);
+        lamp.position.set(px - side * 0.45, 5.85, pz);
+        const pl = new THREE.PointLight(0xffa43d, 14, 19, 1.35);
+        pl.position.set(px - side * 0.5, 5.5, pz);
+        scene.add(lamp, pl);
+        if (side === -1 && i === 2) extFlickerLight = pl;
+      }
+
+      if (i < poleZs.length - 1) {
+        const nextZ = poleZs[i + 1];
+        const pts: THREE.Vector3[] = [];
+        for (let s = 0; s <= 6; s++) {
+          const t = s / 6;
+          const sag = Math.sin(t * Math.PI) * 0.75;
+          pts.push(new THREE.Vector3(px, 6.0 - sag, pz + (nextZ - pz) * t));
+        }
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), extCableMat));
+      }
+    }
+  }
+
+  // Rusty roadside guardrail sections along the provinciale (leaving clear gaps for Midori & No Label)
+  const railSegments: [number, number, number][] = [
+    [-4.1, 31.5, 9.0],
+    [4.1, 31.5, 9.0],
+    [4.1, 21.5, 6.5],
+    [-4.1, 11.2, 4.5],
+  ];
+  for (const [rx, rz, len] of railSegments) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, len), rustMetalMat);
+    rail.position.set(rx, 0.68, rz);
+    scene.add(rail);
+    for (let pz = rz - len * 0.45; pz <= rz + len * 0.45; pz += 2.2) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.75, 0.1), rustMetalMat);
+      post.position.set(rx, 0.375, pz);
+      scene.add(post);
+    }
+  }
+
+  // 3 Destructible Industrial Roadside Signs
+  const extSignDefs: { title: string; sub: string; bg: string; fg: string; border: string; x: number; z: number; ry: number }[] = [
+    { title: 'ZONA IND.', sub: 'CONSELVE SUD', bg: '#1a2c44', fg: '#ffffff', border: '#ffffff', x: 4.5, z: 27.5, ry: -0.2 },
+    { title: 'PERICOLO', sub: 'AMIANTO SRL', bg: '#f2c400', fg: '#111111', border: '#cc1100', x: -4.6, z: 16.5, ry: 0.2 },
+    { title: 'ATTENTI', sub: 'AI CANI', bg: '#ffffff', fg: '#cc1100', border: '#cc1100', x: -4.6, z: 27.0, ry: 0.15 },
+  ];
+  extSignDefs.forEach((sd, idx) => {
+    const sg = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.6, 6), rustMetalMat);
+    post.position.y = 0.8;
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.75, 0.06),
+      createPS1Material({
+        map: makeSignTexture(sd.title, sd.sub, sd.bg, sd.fg, sd.border),
+        unlit: true,
+      })
+    );
+    plate.position.y = 1.95;
+    sg.add(post, plate);
+    sg.position.set(sd.x, 0, sd.z);
+    sg.rotation.y = sd.ry;
+    scene.add(sg);
+    destructibles.push({
+      id: `a3-sign-${idx}`,
+      kind: 'sign',
+      label: `CARTELLO ${sd.title}`,
+      points: 90,
+      flashWord: 'FALLOUT',
+      position: new THREE.Vector3(sd.x, 0, sd.z),
+      radius: 0.65,
+      height: 2.3,
+      mesh: sg,
+      destroyed: false,
+    });
+  });
+
+  // Abandoned PS2 Car crooked half-off the provinciale road (reuses Act 1 car-04, 0 KB extra!)
+  placeExtProp('car-04', -7.2, 30.5, 0.42, {
+    shadow: 2.2,
+    collider: { hw: 1.05, hd: 2.3, h: 1.6 },
+  });
+
+  // Veneto Fields: Cylindrical Hay Bales (single & stacked), Rusty Tractor, Trees, High-Voltage Pylons
+  const haySpots: [number, number, number, number][] = [
+    [-14.2, 29.0, 0.3, 0],
+    [-15.8, 27.4, 0.35, 0],
+    [-15.0, 28.2, 0.32, 1.32],
+    [13.8, 28.5, -0.4, 0],
+    [15.6, 26.8, -0.25, 0],
+    [12.2, 34.5, 0.8, 0],
+    [-18.5, 17.5, -0.6, 0],
+    [18.2, 19.0, 0.5, 0],
+  ];
+  for (const [hx, hz, ry, hy] of haySpots) {
+    placeExtProp('prop-hay-bale', hx, hz, ry, {
+      y: hy,
+      shadow: hy === 0 ? 0.95 : 0,
+      collider: hy === 0 ? { hw: 0.78, hd: 0.78, h: 1.45 } : undefined,
+    });
+  }
+
+  placeExtProp('prop-tractor', -13.5, 21.5, 0.65, {
+    shadow: 1.9,
+    collider: { hw: 1.15, hd: 1.6, h: 2.2 },
+  });
+
+  // 2 Towering High-Voltage Pylons + overhead transmission cables across the foggy sky
+  placeExtProp('prop-pylon', -24, 26, 0.15, { shadow: 2.2 });
+  placeExtProp('prop-pylon', 24, 19, -0.15, { shadow: 2.2 });
+  for (const [yOff, xSpread] of [
+    [10.2, 3.8],
+    [13.2, 2.8],
+  ]) {
+    const pts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 10; s++) {
+      const t = s / 10;
+      const sag = Math.sin(t * Math.PI) * 2.2;
+      pts.push(new THREE.Vector3(-24 + 48 * t, yOff - sag, 26 + (19 - 26) * t + (s % 2 === 0 ? 0 : 0.01 * xSpread)));
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), extCableMat));
+  }
+
+  // Sparse field-edge trees (reuses Sculta prop-tree via ku-tree key!)
+  for (const [tx, tz] of [
+    [-22, 35],
+    [-21, 14],
+    [21, 33],
+    [22, 13],
+    [-11, 37],
+    [11, 37],
+  ]) {
+    placeExtProp('ku-tree', tx, tz, (tx + tz) * 0.5, {
+      shadow: 1.6,
+      collider: { hw: 0.5, hd: 0.5, h: 4.0 },
+    });
+  }
+
+  // No Label DJ Booth Power Setup: Diesel Generator + Ground Power Cable + Beer Crates
+  placeExtProp('prop-generator', 8.8, 14.8, -0.9, {
+    shadow: 0.65,
+    collider: { hw: 0.52, hd: 0.38, h: 0.75 },
+  });
+  placeExtProp('prop-beer-crates', 8.0, 12.1, 0.35, { shadow: 0.5 });
+  const djCablePts = [
+    new THREE.Vector3(8.4, 0.06, 14.5),
+    new THREE.Vector3(7.6, 0.06, 14.2),
+    new THREE.Vector3(6.8, 0.06, 14.0),
+    new THREE.Vector3(6.1, 0.06, 13.8),
+  ];
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(djCablePts), extCableMat));
+
+  // Capannone Entrance Yard: Guardhouse, Rusty Skip, Asbestos Stacks, Tire Stacks, Half-Open Sliding Gate & Fence
+  placeExtProp('prop-guardhouse', -9.8, 9.6, 0.12, {
+    shadow: 1.6,
+    collider: { hw: 1.4, hd: 1.2, h: 2.6 },
+  });
+  const ghLight = new THREE.PointLight(0xff3311, 8, 9, 1.5);
+  ghLight.position.set(-10.5, 2.9, 8.9);
+  scene.add(ghLight);
+
+  placeExtProp('prop-skip-dumpster', -16.8, 9.5, 0.18, {
+    shadow: 2.0,
+    collider: { hw: 1.8, hd: 0.95, h: 1.4 },
+  });
+  placeExtProp('prop-asbestos-stack', 13.5, 8.6, -0.1, {
+    shadow: 1.1,
+    collider: { hw: 1.0, hd: 0.6, h: 0.75 },
+  });
+  placeExtProp('prop-asbestos-stack', -13.2, 7.6, 0.08, {
+    shadow: 1.1,
+    collider: { hw: 1.0, hd: 0.6, h: 0.75 },
+  });
+  placeExtProp('prop-tire-stack', -6.8, 7.6, 0.4, { shadow: 0.65 });
+  placeExtProp('prop-tire-stack', 10.4, 8.2, -0.7, { shadow: 0.65 });
+  placeExtProp('ku-dumpster-open', 18.2, 9.2, -0.35, {
+    shadow: 0.95,
+    collider: { hw: 0.75, hd: 0.58, h: 1.3 },
+  });
+  placeExtProp('ku-barrier', -20.8, 9.2, 0.25, {
+    shadow: 0.8,
+    collider: { hw: 0.85, hd: 0.35, h: 0.9 },
+  });
+
+  // Half-open rusty sliding gate at Capannone entrance (leaves right/center wide open for player!)
+  const gateFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(3.8, 2.35, 0.16),
+    createPS1Material({ color: 0x4e3222 })
+  );
+  gateFrame.position.set(-4.3, 1.2, 6.8);
+  const gateStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(3.84, 0.22, 0.18),
+    createPS1Material({ color: 0xe6b800 })
+  );
+  gateStripe.position.set(-4.3, 1.15, 6.8);
+  scene.add(gateFrame, gateStripe);
+  colliders.push({ id: 'a3-gate', minX: -6.2, maxX: -2.4, minZ: 6.65, maxZ: 6.95, maxY: 2.4 });
+
+  // Industrial perimeter fence posts along yard boundary
+  const fenceMat = createPS1Material({ color: 0x3b4044, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
+  for (const [fx, fw] of [
+    [-19.5, 13],
+    [18.5, 15],
+  ]) {
+    const fMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw, 2.2), fenceMat);
+    fMesh.position.set(fx, 1.1, 11.4);
+    scene.add(fMesh);
+  }
+
   // Warehouse Asbestos Corrugated Walls + Roof
   const warehouseTex = loadPS1Texture('assets/textures/wall-warehouse-ps1.jpg', 5, 1);
   const wallMat = createPS1Material({ map: warehouseTex, color: 0xd8ded8 });
@@ -903,6 +1166,10 @@ export function buildLevel3Capannone(
     } else {
       boss.shieldMesh.visible = false;
       headlightsGroup.visible = false;
+    }
+    if (extFlickerLight) {
+      const extFlick = Math.sin(elapsed * 23.0) * Math.sin(elapsed * 9.3) > 0.68;
+      extFlickerLight.intensity = extFlick ? 2.5 : 14;
     }
     updateBursts(dt);
   };

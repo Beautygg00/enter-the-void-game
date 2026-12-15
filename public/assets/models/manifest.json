@@ -78,5 +78,153 @@
   "car-08": {
     "file": "cars/car-08.glb",
     "scale": 1.0
+  },
+  "autovelox": {
+    "file": "props/autovelox.glb",
+    "scale": 1.0
+  },
+  "prop-phone-booth": {
+    "file": "props/prop-phone-booth.glb",
+    "scale": 1.0
+  },
+  "prop-bus-shelter": {
+    "file": "props/prop-bus-shelter.glb",
+    "scale": 1.0
+  },
+  "prop-vespa": {
+    "file": "props/prop-vespa.glb",
+    "scale": 1.05
+  },
+  "prop-postbox": {
+    "file": "props/prop-postbox.glb",
+    "scale": 1.0
+  },
+  "prop-planter": {
+    "file": "props/prop-planter.glb",
+    "scale": 1.0
+  },
+  "prop-trash-can": {
+    "file": "props/prop-trash-can.glb",
+    "scale": 1.0
+  },
+  "prop-beer-crates": {
+    "file": "props/prop-beer-crates.glb",
+    "scale": 1.05
+  },
+  "ku-dumpster-closed": {
+    "file": "props/ku-detail-dumpster-closed.glb",
+    "scale": 2.3
+  },
+  "ku-dumpster-open": {
+    "file": "props/ku-detail-dumpster-open.glb",
+    "scale": 2.3
+  },
+  "ku-bench": {
+    "file": "props/ku-detail-bench.glb",
+    "scale": 2.2
+  },
+  "ku-barrier": {
+    "file": "props/ku-detail-barrier-strong-type-a.glb",
+    "scale": 2.5
+  },
+  "ku-traffic-light": {
+    "file": "props/ku-detail-light-traffic.glb",
+    "scale": 3.8
+  },
+  "ku-tree": {
+    "file": "props/prop-tree.glb",
+    "scale": 1.0
+  },
+  "km-shopping-cart": {
+    "file": "props/km-shopping-cart.glb",
+    "scale": 2.55
+  },
+  "km-freezer": {
+    "file": "props/km-freezer.glb",
+    "scale": 2.6
+  },
+  "km-fridge": {
+    "file": "props/km-freezers-standing.glb",
+    "scale": 2.45
+  },
+  "km-cash-register": {
+    "file": "props/km-cash-register.glb",
+    "scale": 2.1
+  },
+  "km-display-fruit": {
+    "file": "props/km-display-fruit.glb",
+    "scale": 2.3
+  },
+  "km-display-bread": {
+    "file": "props/km-display-bread.glb",
+    "scale": 2.3
+  },
+  "km-shelf-boxes": {
+    "file": "props/km-shelf-boxes.glb",
+    "scale": 2.6
+  },
+  "km-shelf-bags": {
+    "file": "props/km-shelf-bags.glb",
+    "scale": 2.6
+  },
+  "km-shelf-end": {
+    "file": "props/km-shelf-end.glb",
+    "scale": 2.6
+  },
+  "km-basket": {
+    "file": "props/km-shopping-basket.glb",
+    "scale": 1.8
+  },
+  "km-bottle-return": {
+    "file": "props/km-bottle-return.glb",
+    "scale": 2.1
+  },
+  "prop-wet-floor": {
+    "file": "props/prop-wet-floor.glb",
+    "scale": 1.05
+  },
+  "prop-cctv": {
+    "file": "props/prop-cctv.glb",
+    "scale": 1.25
+  },
+  "prop-extinguisher": {
+    "file": "props/prop-extinguisher.glb",
+    "scale": 1.1
+  },
+  "prop-pallet-boxes": {
+    "file": "props/prop-pallet-boxes.glb",
+    "scale": 1.0
+  },
+  "prop-hay-bale": {
+    "file": "props/prop-hay-bale.glb",
+    "scale": 1.0
+  },
+  "prop-tractor": {
+    "file": "props/prop-tractor.glb",
+    "scale": 1.05
+  },
+  "prop-generator": {
+    "file": "props/prop-generator.glb",
+    "scale": 1.0
+  },
+  "prop-guardhouse": {
+    "file": "props/prop-guardhouse.glb",
+    "scale": 1.0
+  },
+  "prop-skip-dumpster": {
+    "file": "props/prop-skip-dumpster.glb",
+    "scale": 1.0
+  },
+  "prop-asbestos-stack": {
+    "file": "props/prop-asbestos-stack.glb",
+    "scale": 1.0
+  },
+  "prop-tire-stack": {
+    "file": "props/prop-tire-stack.glb",
+    "scale": 1.0
+  },
+  "prop-pylon": {
+    "file": "props/prop-pylon.glb",
+    "scale": 1.0
   }
 }

@@ -25,11 +25,12 @@ import type {
   TaggedPeeTarget,
 } from './types';
 
-function makeShoppingCart(): THREE.Group {
+function makeShoppingCart(models: ModelRegistry): THREE.Group {
   const g = new THREE.Group();
   const chrome = createPS1Material({ color: 0xbac4cf });
   const handleMat = createPS1Material({ color: 0xff3322 });
   const wheelMat = createPS1Material({ color: 0x161618 });
+  const shadow = makeBlobShadow(0.85);
 
   const basket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.58, 1.25), chrome);
   basket.position.y = 0.68;
@@ -46,7 +47,14 @@ function makeShoppingCart(): THREE.Group {
     w.position.set(wx, 0.1, wz);
     g.add(w);
   }
-  g.add(basket, bar, makeBlobShadow(0.85));
+  g.add(basket, bar, shadow);
+
+  models.tryGetModel('km-shopping-cart').then((custom) => {
+    if (custom) {
+      g.clear();
+      g.add(custom, shadow);
+    }
+  });
   return g;
 }
 
@@ -123,15 +131,24 @@ export function buildLevel2Supermercato(
   scene.add(ceiling);
 
   const tubeMat = createPS1Material({ color: 0xdcffff, unlit: true, snap: false });
+  let flickerLight: THREE.PointLight | null = null;
+  let flickerTube: THREE.Mesh | null = null;
   for (let lz = -16; lz <= 16; lz += 8) {
     for (const lx of [-9, 0, 9]) {
-      const tube = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.35), tubeMat);
+      const tube = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.14, 0.35),
+        lz === -8 && lx === -9
+          ? createPS1Material({ color: 0xdcffff, unlit: true, snap: false })
+          : tubeMat
+      );
       tube.position.set(lx, 5.25, lz);
       scene.add(tube);
+      if (lz === -8 && lx === -9) flickerTube = tube;
     }
     const pl = new THREE.PointLight(0x66ffee, 18, 22, 1.3);
     pl.position.set(0, 4.7, lz);
     scene.add(pl);
+    if (lz === -8) flickerLight = pl;
   }
 
   // Perimeter Supermarket Walls
@@ -180,12 +197,205 @@ export function buildLevel2Supermercato(
     });
   });
 
-  // Deli Counter at south entrance (La Serte behind counter!)
+  // Deli Counter at south entrance (La Serte behind counter!) + glass display case & slicer
   const counterMat = createPS1Material({ color: 0xc2d8da });
   const counter = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.15, 1.3), counterMat);
   counter.position.set(-5.5, 0.58, 16);
-  scene.add(counter);
+  const deliGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 0.52, 0.95),
+    createPS1Material({ color: 0x99f2ff, transparent: true, opacity: 0.35 })
+  );
+  deliGlass.position.set(-5.5, 1.4, 15.85);
+  const slicerBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.22, 0.45),
+    createPS1Material({ color: 0xb8c0c6 })
+  );
+  slicerBase.position.set(-3.2, 1.26, 16.15);
+  const slicerBlade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, 0.03, 10),
+    createPS1Material({ color: 0xe6eef2 })
+  );
+  slicerBlade.rotation.z = Math.PI / 2;
+  slicerBlade.position.set(-3.05, 1.44, 16.15);
+  const deliLamp = new THREE.PointLight(0xffcc88, 10, 9, 1.4);
+  deliLamp.position.set(-5.5, 2.8, 16.0);
+  scene.add(counter, deliGlass, slicerBase, slicerBlade, deliLamp);
   colliders.push({ id: 'deli-counter', minX: -9.1, maxX: -1.9, minZ: 15.35, maxZ: 16.65, maxY: 1.2 });
+
+  // Supermarket Props Helper (Kenney CC0 Mini-Market + Sculta props mix)
+  const placeStoreProp = (
+    key: string,
+    x: number,
+    z: number,
+    ry = 0,
+    opts?: { y?: number; shadow?: number; collider?: { hw: number; hd: number; h: number } }
+  ): THREE.Group => {
+    const g = new THREE.Group();
+    const sh = opts?.shadow ? makeBlobShadow(opts.shadow) : null;
+    if (sh) g.add(sh);
+    g.position.set(x, opts?.y ?? 0, z);
+    g.rotation.y = ry;
+    scene.add(g);
+    models.tryGetModel(key).then((custom) => {
+      if (custom) {
+        g.clear();
+        g.add(custom);
+        if (sh) g.add(sh);
+      }
+    });
+    if (opts?.collider) {
+      const c = Math.abs(Math.cos(ry));
+      const s = Math.abs(Math.sin(ry));
+      const ex = c * opts.collider.hw + s * opts.collider.hd;
+      const ez = s * opts.collider.hw + c * opts.collider.hd;
+      colliders.push({
+        id: `sprop-${key}-${Math.round(x)}-${Math.round(z)}`,
+        minX: x - ex,
+        maxX: x + ex,
+        minZ: z - ez,
+        maxZ: z + ez,
+        maxY: opts.collider.h,
+      });
+    }
+    return g;
+  };
+
+  // Upright Refrigerated Wall Cases (West & East perimeter walls)
+  for (const fz of [-16, -8, 0, 8]) {
+    placeStoreProp('km-fridge', -17.6, fz, Math.PI / 2, {
+      shadow: 1.2,
+      collider: { hw: 1.2, hd: 0.65, h: 2.3 },
+    });
+    placeStoreProp('km-fridge', 17.6, fz, -Math.PI / 2, {
+      shadow: 1.2,
+      collider: { hw: 1.2, hd: 0.65, h: 2.3 },
+    });
+  }
+
+  // Stocked Aisle Endcaps + Promo "OFFERTA €1,99" signs
+  const promoTex = makeSignTexture('OFFERTA', 'SPRITZ €1,99', '#cc1111', '#ffee22', '#ffffff');
+  const promoMat = createPS1Material({ map: promoTex, unlit: true, side: THREE.DoubleSide });
+  const endcapSpots: [number, number, number][] = [
+    [-9.5, 5.7, 0],
+    [9.5, 5.7, 0],
+    [-9.5, -13.7, Math.PI],
+    [9.5, -13.7, Math.PI],
+    [-9.5, 16.7, 0],
+    [9.5, 16.7, 0],
+  ];
+  for (const [ex, ez, ry] of endcapSpots) {
+    placeStoreProp('km-shelf-end', ex, ez, ry, {
+      shadow: 1.0,
+      collider: { hw: 1.05, hd: 0.62, h: 2.1 },
+    });
+    const promo = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.55), promoMat);
+    promo.position.set(ex, 2.55, ez);
+    promo.rotation.y = ry;
+    scene.add(promo);
+  }
+
+  // Center-North Chest Freezers (low tactical cover!)
+  placeStoreProp('km-freezer', -4.2, -2.5, 0, {
+    shadow: 1.1,
+    collider: { hw: 1.05, hd: 0.78, h: 0.95 },
+  });
+  placeStoreProp('km-freezer', 4.2, -2.5, 0, {
+    shadow: 1.1,
+    collider: { hw: 1.05, hd: 0.78, h: 0.95 },
+  });
+
+  // Produce & Bakery Section (South-East entrance area)
+  placeStoreProp('km-display-fruit', 4.6, 16.2, 0, {
+    shadow: 0.85,
+    collider: { hw: 0.72, hd: 0.72, h: 1.2 },
+  });
+  placeStoreProp('km-display-fruit', 6.4, 16.2, 0, {
+    shadow: 0.85,
+    collider: { hw: 0.72, hd: 0.72, h: 1.2 },
+  });
+  placeStoreProp('km-display-bread', 13.8, 16.2, -Math.PI / 2, {
+    shadow: 0.9,
+    collider: { hw: 0.82, hd: 0.72, h: 1.2 },
+  });
+  placeStoreProp('km-shelf-boxes', 13.8, 21.8, Math.PI, {
+    shadow: 1.0,
+    collider: { hw: 1.05, hd: 0.92, h: 2.1 },
+  });
+  placeStoreProp('km-shelf-bags', -13.8, 21.8, Math.PI, {
+    shadow: 1.0,
+    collider: { hw: 1.05, hd: 0.92, h: 2.1 },
+  });
+
+  // Bottle-return / Vending machines + stacked shopping baskets near entrance
+  placeStoreProp('km-bottle-return', 17.5, 20.5, -Math.PI / 2, {
+    shadow: 0.8,
+    collider: { hw: 0.55, hd: 0.55, h: 2.3 },
+  });
+  placeStoreProp('km-bottle-return', -17.5, 20.5, Math.PI / 2, {
+    shadow: 0.8,
+    collider: { hw: 0.55, hd: 0.55, h: 2.3 },
+  });
+  for (const [bx, bz] of [
+    [2.8, 21.6],
+    [3.5, 21.6],
+    [-2.8, 21.6],
+  ]) {
+    placeStoreProp('km-basket', bx, bz, 0.2, { shadow: 0.35 });
+  }
+
+  // Sculta Stock Pallets with Cardboard Boxes (tactical aisle cover!)
+  for (const [px, pz, ry] of [
+    [-14.2, -4.5, 0.12],
+    [14.2, -4.5, -0.18],
+    [-15.2, 11.8, Math.PI / 2 + 0.08],
+    [15.2, 11.8, Math.PI / 2 - 0.1],
+  ]) {
+    placeStoreProp('prop-pallet-boxes', px, pz, ry, {
+      shadow: 0.85,
+      collider: { hw: 0.62, hd: 0.48, h: 1.0 },
+    });
+  }
+
+  // Sculta Wall-Mounted CCTV Cameras (upper corners) & Fire Extinguishers
+  for (const [cx, cz, ry] of [
+    [-18.3, 22.0, -Math.PI / 4],
+    [18.3, 22.0, Math.PI / 4],
+    [-18.3, -22.0, (-3 * Math.PI) / 4],
+    [18.3, -22.0, (3 * Math.PI) / 4],
+  ]) {
+    placeStoreProp('prop-cctv', cx, cz, ry, { y: 4.55 });
+  }
+  for (const [fx, fz, ry] of [
+    [-18.2, 14.5, Math.PI / 2],
+    [18.2, 14.5, -Math.PI / 2],
+    [-3.2, -23.1, 0],
+    [3.2, -23.1, 0],
+  ]) {
+    placeStoreProp('prop-extinguisher', fx, fz, ry, { y: 0.85 });
+  }
+
+  // 3 Destructible Yellow "PAVIMENTO BAGNATO" Wet Floor Signs
+  for (const [idx, [wx, wz, ry]] of (
+    [
+      [0.9, 11.5, 0.35],
+      [-5.6, -9.5, -0.4],
+      [5.6, 1.5, 0.25],
+    ] as [number, number, number][]
+  ).entries()) {
+    const wetMesh = placeStoreProp('prop-wet-floor', wx, wz, ry, { shadow: 0.35 });
+    destructibles.push({
+      id: `wet-floor-${idx}`,
+      kind: 'sign',
+      label: 'PAVIMENTO BAGNATO',
+      points: 60,
+      flashWord: 'SCRANTCH',
+      position: new THREE.Vector3(wx, 0, wz),
+      radius: 0.45,
+      height: 0.75,
+      mesh: wetMesh,
+      destroyed: false,
+    });
+  }
 
   // Hanging MANHUNT 2 / FIKA / SACRI-FIKa-BILE neon banners
   const sacriTex = loadPS1Texture('assets/existing/sacrifikabile.png', 1, 1);
@@ -246,7 +456,27 @@ export function buildLevel2Supermercato(
       createPS1Material({ color: 0xffaa00, transparent: true, opacity: 0.3, unlit: true, snap: false })
     );
     beacon.position.y = 3.0;
-    g.add(desk, reg, screen, sparkLight, beacon);
+    const cashSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.48),
+      createPS1Material({
+        map: makeSignTexture(`CASSA ${idx + 1}`, 'PISCIA QUI', '#03292d', '#55ffff', '#ffaa00'),
+        unlit: true,
+        side: THREE.DoubleSide,
+      })
+    );
+    cashSign.position.set(0, 2.7, 0);
+    const signPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.26, 6),
+      createPS1Material({ color: 0x88999e })
+    );
+    signPole.position.set(0, 1.83, 0);
+    g.add(desk, reg, screen, signPole, cashSign, sparkLight, beacon);
+    models.tryGetModel('km-cash-register').then((custom) => {
+      if (custom) {
+        g.remove(desk, reg, screen);
+        g.add(custom);
+      }
+    });
     g.position.set(cx, 0, cz);
     scene.add(g);
 
@@ -273,7 +503,7 @@ export function buildLevel2Supermercato(
     [4.5, -8],
   ];
   cartCoords.forEach(([kx, kz], idx) => {
-    const cartMesh = makeShoppingCart();
+    const cartMesh = makeShoppingCart(models);
     cartMesh.position.set(kx, 0, kz);
     scene.add(cartMesh);
     destructibles.push({
@@ -477,6 +707,11 @@ export function buildLevel2Supermercato(
         av.sparkLight.intensity = Math.max(0, av.sparkLight.intensity - dt * 16);
       }
       if (av.destroyed && av.beacon) av.beacon.visible = false;
+    }
+    if (flickerLight && flickerTube) {
+      const flick = Math.sin(elapsed * 29.0) * Math.sin(elapsed * 13.7) > 0.72;
+      flickerLight.intensity = flick ? 3.5 : 18;
+      (flickerTube.material as THREE.MeshBasicMaterial).color.setHex(flick ? 0x2a5c60 : 0xdcffff);
     }
     updateBursts(dt);
   };

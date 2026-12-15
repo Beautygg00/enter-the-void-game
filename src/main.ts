@@ -1247,7 +1247,11 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
   try {
     await audio.init();
     await models.init((loaded, total) => hud.setBootProgress(loaded, total));
-    if (startAct === 3) {
+    if (startAct === 2) {
+      hud.showIntermission('ATTO 02 // SUPERMERCATO CIANO', 'CARICAMENTO CORSIE & PROPS...');
+      await models.ensureActModels(2);
+      hud.hideIntermission();
+    } else if (startAct === 3) {
       hud.showIntermission('ATTO 03 // CAPANNONE AMIANTO', 'CARICAMENTO ASSET FINALI...');
       await models.ensureActModels(3);
       hud.hideIntermission();
