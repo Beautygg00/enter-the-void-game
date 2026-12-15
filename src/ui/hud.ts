@@ -145,7 +145,6 @@ export class GameHUD {
 
       <div class="hud-bottom-right" id="hud-br" style="display:none">
         <div id="track-label" style="color:#d4af37;font-weight:bold">PAE AUDIO: SFX LIVE</div>
-        <div id="gfx-label" style="color:#55ffff;font-size:11px;font-weight:bold;margin-top:2px">[G] GRAFICA: PS2 (960×540)</div>
         <div style="font-size:10px;color:#8b949e;margin-top:2px">[P/ESC] Pausa · [TAB] Libro · [R] Ricarica · [M] Mute</div>
       </div>
 
@@ -274,7 +273,7 @@ export class GameHUD {
             <div><b>Q</b> — Bevi Spritz (Turbo + Cura)</div>
             <div><b>F / Click DX</b> — Piscia (Pozze + Corto)</div>
             <div><b>E / TAB</b> — Parla / Libro Nero PAE</div>
-            <div><b>1-3 / R / G</b> — Armi / Ricarica / PS2-HD</div>
+            <div><b>1-4 / R</b> — Armi / Ricarica</div>
             <div><b>N / M</b> — Cambia Traccia / Mute</div>
             <div><b>P / ESC</b> — Pausa / Menu</div>
           </div>

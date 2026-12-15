@@ -79,16 +79,6 @@ try {
 const audio = new AudioEngine();
 const models = new ModelRegistry();
 
-function cycleGraphicsMode(): void {
-  if (!ps1) return;
-  const cur = ps1.getGraphicsMode();
-  const next = cur === 'ps2' ? 'hd' : 'ps2';
-  ps1.setGraphicsMode(next);
-  hud.setGraphicsLabel(next);
-  audio.playBlip(620);
-  hud.pushToast(`GRAFICA: ${next === 'ps2' ? 'PS2 960×540' : 'HD'}`);
-}
-
 const mobile = new MobileControls(hudRoot, {
   onFire: () => {
     if (running && !bookOpen && !pauseMenuOpen && dialogueQueue.length === 0) {
@@ -123,7 +113,6 @@ const mobile = new MobileControls(hudRoot, {
   onBook: () => {
     if (running && !pauseMenuOpen) toggleBook();
   },
-  onCycleGfx: cycleGraphicsMode,
   onCycleWeapon: () => {
     if (!running || bookOpen || pauseMenuOpen || dialogueQueue.length > 0) return;
     const unlocked: WeaponId[] = ['pistol', 'bottle', 'stick'];
@@ -1188,7 +1177,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit2') selectWeapon('bottle');
   else if (e.code === 'Digit3') selectWeapon('stick');
   else if (e.code === 'KeyQ') drinkSpritz(false);
-  else if (e.code === 'KeyG') cycleGraphicsMode(); else if (e.code === 'KeyV' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+  else if (e.code === 'KeyV' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
     e.preventDefault();
     performKick(stats.timeSeconds);
   } else if (e.code === 'KeyR') reloadPistol(stats.timeSeconds);

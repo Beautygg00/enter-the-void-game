@@ -8,7 +8,7 @@ export class PS1Renderer {
   private readonly postCam: THREE.OrthographicCamera;
   private readonly postMat: THREE.ShaderMaterial;
 
-  private mode: GraphicsMode = 'ps2';
+  private mode: GraphicsMode = 'hd';
   public renderWidth = 960;
   public renderHeight = 540;
   private contextLost = false;
@@ -161,7 +161,7 @@ export class PS1Renderer {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat);
     this.postScene.add(quad);
 
-    this.setGraphicsMode('ps2');
+    this.setGraphicsMode('hd');
   }
 
   public getGraphicsMode(): GraphicsMode {

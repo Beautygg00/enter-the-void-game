@@ -6,7 +6,6 @@ export interface MobileCallbacks {
   onInteract: () => void;
   onPause: () => void;
   onBook: () => void;
-  onCycleGfx: () => void;
   onCycleWeapon: () => void;
 }
 
@@ -91,7 +90,6 @@ export class MobileControls {
       <div class="mobile-top-btns" id="mobile-top-btns">
         <button type="button" class="m-top-btn" id="mbtn-pause">PAUSA</button>
         <button type="button" class="m-top-btn" id="mbtn-book">LIBRO</button>
-        <button type="button" class="m-top-btn" id="mbtn-gfx">GFX</button>
       </div>
 
       <button type="button" class="m-interact-btn" id="mbtn-interact" style="display:none">PARLA / USA</button>
@@ -316,7 +314,6 @@ export class MobileControls {
     bindTap('#mbtn-interact', () => this.callbacks.onInteract());
     bindTap('#mbtn-pause', () => this.callbacks.onPause());
     bindTap('#mbtn-book', () => this.callbacks.onBook());
-    bindTap('#mbtn-gfx', () => this.callbacks.onCycleGfx());
   }
 
   public setVisible(visible: boolean): void {

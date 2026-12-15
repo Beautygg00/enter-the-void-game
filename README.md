@@ -22,7 +22,7 @@
 ![Three.js](https://img.shields.io/badge/Three.js-r172-0b0c10?style=for-the-badge&logo=threedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-0b0c10?style=for-the-badge&logo=typescript&logoColor=3178c6)
 ![Vite](https://img.shields.io/badge/Vite-6-0b0c10?style=for-the-badge&logo=vite&logoColor=ffd62e)
-![Grafica](https://img.shields.io/badge/Grafica-PS2%20%2F%20HD-0b0c10?style=for-the-badge&color=2ee6ff&labelColor=0b0c10)
+![Grafica](https://img.shields.io/badge/Grafica-HD-0b0c10?style=for-the-badge&color=2ee6ff&labelColor=0b0c10)
 ![Mobile](https://img.shields.io/badge/Mobile-PWA%20Touch-0b0c10?style=for-the-badge&color=ff4466&labelColor=0b0c10)
 
 <p>
@@ -61,7 +61,7 @@ Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the 
 
 ## Caratteristiche
 
-- **Doppia modalità grafica `[G]`:** `PS2 (960×540)` di default con texture pixelate e cornice spinata, oppure `HD` nitida al volo.
+- **Grafica HD nitida con estetica PS1/PS2:** rendering nativo in alta definizione con texture retro e cornice spinata.
 - **Colonna sonora PAE & Audio reattivo:** 4 basi strumentali originali (`SENTIRSI DIVERSO`, `BARB-ERO`, `TEXAS HOLD'EM`, `OCCHI MARRONI`) ciclabili in ogni momento con `[N]`, filtro passa-basso dinamico legato allo Spritz e 10 *sporche* vocali reattive su kill, combo, danni, esplosioni e scivolate.
 - **Personaggi, Nemici Mocap & Props 3D ottimizzati:** cast PAE 3D, nemici con animazioni scheletriche Mixamo (`THREE.AnimationMixer`), auto PS2 e oltre 35 props ambientali leggeri (`~1 MB` totali) con **lazy-loading per Atto** per caricamenti rapidi anche su mobile.
 - **Progressione, Classifica Globale & Premio Finale:** sblocco lineare degli Atti (`1 → 2 → 3`), leaderboard online (Cloudflare Workers + D1) e schermata **TeleConselve** con traccia premio protetta per chi completa la run.
@@ -83,7 +83,6 @@ Il Paron dell'Amianto e gli sbirri hanno sequestrato il **disco** di *Enter the 
 | `R` | Ricarica |
 | `E` | Parla / Interagisci |
 | `TAB` | Apri / Chiudi il **Libro Nero PAE** |
-| `G` | Cambia grafica (`PS2 960×540` / `HD`) |
 | `N` | Cambia traccia strumentale al volo |
 | `P` / `ESC` | Menu di pausa |
 | `M` | Muta / Riattiva audio |

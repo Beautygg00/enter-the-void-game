@@ -23,7 +23,7 @@ export interface PS1MaterialOptions {
 const texCache = new Map<string, THREE.Texture>();
 const trackedTextures = new Set<THREE.Texture>();
 const ps1SnapUniform = { value: 0.0 };
-let currentMode: GraphicsMode = 'ps2';
+let currentMode: GraphicsMode = 'hd';
 let currentMaxAniso = 8;
 
 function applyTextureFilter(tex: THREE.Texture, mode: GraphicsMode, maxAniso: number): void {
