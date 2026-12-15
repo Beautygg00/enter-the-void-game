@@ -85,6 +85,7 @@ export interface EnemyEntity {
   state: 'patrol' | 'chase' | 'telegraph' | 'stunned' | 'slipped' | 'dead';
   stunnedUntil: number;
   telegraphUntil: number;
+  recoilUntil?: number;
   attackCooldown: number;
   hitFlashUntil: number;
   mesh: THREE.Group;

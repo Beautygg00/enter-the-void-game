@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import conselveLayout from '../data/conselve-osm.json';
-import { createPS1Material, loadPS1Texture, makePixelTexture } from '../engine/ps1Material';
+import { configurePS1Texture, createPS1Material, loadPS1Texture, makePixelTexture } from '../engine/ps1Material';
 import { ModelRegistry } from '../engine/modelLoader';
 import { createPS1Dog, createPS1Humanoid, type PS1HumanoidRig } from './characters';
 import {
@@ -627,6 +627,105 @@ export function buildLevel1Conselve(
     top.position.set(tx, 0.82, tz);
     scene.add(leg, top);
 
+    if (idx === 2) {
+      // Merdavic & Yanez briscola table under Bar dei Portici:
+      // 0. Two white plastic café chairs facing each other across the table (south for Merdavic, north for Yanez)
+      const chairMat0 = createPS1Material({ color: 0xe6e8ea });
+      for (const zSide of [-1.02, 1.02]) {
+        const chair = new THREE.Group();
+        const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.46), chairMat0);
+        cSeat.position.y = 0.45;
+        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.07), chairMat0);
+        cBack.position.set(0, 0.70, zSide > 0 ? 0.20 : -0.20);
+        const cLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.38), chairMat0);
+        cLeg.position.y = 0.22;
+        chair.add(cSeat, cBack, cLeg);
+        chair.position.set(tx, 0, tz + zSide);
+        scene.add(chair);
+      }
+
+      // 1. Two vivid RED Campari Spritz glasses (rossi, rossi, rossi!)
+      const makeRedCampari = (cx: number, cz: number): THREE.Group => {
+        const g = new THREE.Group();
+        const glassM = createPS1Material({ color: 0xe6f8ff, transparent: true, opacity: 0.62 });
+        const campariM = createPS1Material({ color: 0xdc0416, emissive: 0x7f000b });
+        const orangeM = createPS1Material({ color: 0xff9810 });
+        const strawM = createPS1Material({ color: 0x111111 });
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.058, 0.21, 7), glassM);
+        cup.position.y = 0.105;
+        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.052, 0.155, 7), campariM);
+        liq.position.y = 0.09;
+        const slice = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 6), orangeM);
+        slice.position.set(0.04, 0.19, 0);
+        slice.rotation.z = 0.65;
+        const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.26, 5), strawM);
+        straw.position.set(-0.02, 0.15, 0);
+        straw.rotation.z = -0.22;
+        g.add(cup, liq, slice, straw);
+        g.position.set(cx, 0.86, cz);
+        return g;
+      };
+      scene.add(
+        makeRedCampari(tx - 0.24, tz - 0.30),
+        makeRedCampari(tx + 0.24, tz + 0.30)
+      );
+
+      // 2. "Strategia della Tensione" book lying flat on the table
+      const bookCanvas = document.createElement('canvas');
+      bookCanvas.width = 128;
+      bookCanvas.height = 128;
+      const bctx = bookCanvas.getContext('2d')!;
+      bctx.fillStyle = '#b94422';
+      bctx.fillRect(0, 0, 128, 128);
+      bctx.fillStyle = '#1b1715';
+      bctx.fillRect(14, 52, 100, 56);
+      bctx.fillStyle = '#f2eadb';
+      bctx.font = 'bold 13px serif';
+      bctx.textAlign = 'center';
+      bctx.fillText('STRATEGIA', 64, 24);
+      bctx.fillText('DELLA', 64, 36);
+      bctx.fillText('TENSIONE', 64, 48);
+      bctx.fillStyle = '#d4955a';
+      bctx.fillRect(28, 64, 72, 32);
+      const bookTex = new THREE.CanvasTexture(bookCanvas);
+      configurePS1Texture(bookTex, 1, 1);
+      const bookMat = createPS1Material({ color: 0xffffff, map: bookTex });
+      const pagesMat = createPS1Material({ color: 0xded3be });
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.30), [
+        pagesMat,
+        bookMat,
+        bookMat,
+        bookMat,
+        pagesMat,
+        pagesMat,
+      ]);
+      book.position.set(tx + 0.30, 0.884, tz - 0.14);
+      book.rotation.y = -0.35;
+      scene.add(book);
+
+      // 3. Venetian Briscola cards on the table (deck + played cards)
+      const cardFaceMat = createPS1Material({ color: 0xf2e8ce });
+      const cardBackMat = createPS1Material({ color: 0xa81c16 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.028, 0.12), cardBackMat);
+      deck.position.set(tx - 0.18, 0.875, tz + 0.08);
+      deck.rotation.y = 0.25;
+      scene.add(deck);
+      for (const [ox, oz, ry, faceUp] of [
+        [-0.02, -0.08, 0.4, true],
+        [0.06, 0.04, -0.5, true],
+        [-0.08, 0.12, 1.1, false],
+      ] as [number, number, number, boolean][]) {
+        const c = new THREE.Mesh(
+          new THREE.BoxGeometry(0.072, 0.005, 0.115),
+          faceUp ? cardFaceMat : cardBackMat
+        );
+        c.position.set(tx + ox, 0.864, tz + oz);
+        c.rotation.y = ry;
+        scene.add(c);
+      }
+      return;
+    }
+
     const spritzMesh = makeSpritzMesh(models);
     spritzMesh.position.set(tx - 0.16, 0.86, tz);
     scene.add(spritzMesh);
@@ -851,7 +950,7 @@ export function buildLevel1Conselve(
     }
   });
 
-  // 2 Orange Autovelox boxes along Via Roma with glowing orange objective beacons
+  // 3 Orange Autovelox boxes (2 along Via Roma + 1 far south-west near El vecio Maritan)
   const veloxTex = makePixelTexture(64, 128, (ctx, w, h) => {
     ctx.fillStyle = '#ff6600';
     ctx.fillRect(0, 0, w, h);
@@ -868,6 +967,7 @@ export function buildLevel1Conselve(
   const veloxCoords: [number, number][] = [
     [-12, -10],
     [16, -10],
+    [-1.2, 28.0],
   ];
   veloxCoords.forEach(([vx, vz], idx) => {
     const g = new THREE.Group();
@@ -945,8 +1045,8 @@ export function buildLevel1Conselve(
       name: 'Joaquim Merdavic',
       roleTag: 'PROD / PUNK / MILANO-PD',
       color: '#e06438',
-      pos: [-19.5, -6.5],
-      ry: 0.7,
+      pos: [-20.5, 6.45],
+      ry: 0,
       rigCfg: {
         id: 'merdavic',
         skinColor: 0xd8b190,
@@ -955,7 +1055,7 @@ export function buildLevel1Conselve(
         hairColor: 0x14100d,
         shirtPrint: 'TRENCH',
         hairStyle: 'messy',
-        holdBook: true,
+        holdBook: false,
       },
       onInteract: (): DialogueLine[] => {
         const s = getStats();
@@ -985,10 +1085,32 @@ export function buildLevel1Conselve(
             speaker: 'JOAQUIM MERDAVIC',
             color: '#e06438',
             voiceId: 'merdavic_2',
-            text: 'Vedi quei due autovelox su Via Roma? Piscia forte, frate.',
+            text: 'Vedi quei tre autovelox tra Via Roma e giù verso Maritan? Piscia forte, frate.',
           },
         ];
       },
+    },
+    {
+      id: 'yanez',
+      name: 'Yanez',
+      roleTag: "VENETO D'ACCIAIO / MARCO POLO",
+      color: '#d93829',
+      pos: [-20.5, 8.55],
+      ry: Math.PI,
+      rigCfg: {
+        id: 'yanez',
+        skinColor: 0xd8b190,
+        shirtColor: 0x8f1d18,
+        pantsColor: 0x1c1b1a,
+        hairColor: 0x2b1d12,
+      },
+      onInteract: (): DialogueLine[] => [
+        {
+          speaker: 'YANEZ',
+          color: '#d93829',
+          text: 'Diocca, neanche una figa in giro, sta città è morta. Chiama Giovi che tiri su la Multipla che ndemo a Padova!',
+        },
+      ],
     },
     {
       id: 'matteo',
@@ -1167,13 +1289,23 @@ export function buildLevel1Conselve(
     rig.group.position.set(def.pos[0], 0, def.pos[1]);
     rig.group.rotation.y = def.ry;
 
+    const isSeatedNpc = def.id === 'merdavic' || def.id === 'yanez';
+    const haloBaseY = isSeatedNpc ? 1.82 : 2.35;
     const halo = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.16, 0),
       createPS1Material({ color: def.color, unlit: true })
     );
-    halo.position.y = 2.25;
+    halo.position.y = haloBaseY;
+    if (isSeatedNpc) {
+      halo.scale.setScalar(0.78);
+    }
     const tagSprite = makeNameplateSprite(def.name, def.color);
-    tagSprite.position.y = 2.75;
+    if (isSeatedNpc) {
+      tagSprite.scale.multiplyScalar(0.66);
+      tagSprite.position.set(0, 2.24, -0.22);
+    } else {
+      tagSprite.position.y = 2.75;
+    }
     rig.group.add(halo, tagSprite, makeBlobShadow(0.55));
 
     scene.add(rig.group);
@@ -1190,7 +1322,7 @@ export function buildLevel1Conselve(
       onInteract: def.onInteract,
       update: (_dt, elapsed) => {
         halo.rotation.y = elapsed * 2.2;
-        halo.position.y = 2.35 + Math.sin(elapsed * 3.1) * 0.08;
+        halo.position.y = haloBaseY + Math.sin(elapsed * 3.1) * 0.08;
       },
     });
   }
@@ -1210,17 +1342,19 @@ export function buildLevel1Conselve(
     if (ed.kind === 'cane') {
       group = createPS1Dog();
     } else {
-      const rig = createPS1Humanoid({
-        id: `enemy-${idx}`,
-        skinColor: 0xd4a98c,
-        shirtColor: ed.kind === 'sbirro' ? 0x1d3866 : 0x272a30,
-        pantsColor: ed.kind === 'sbirro' ? 0x162844 : 0x2e2e36,
-        hairColor: ed.kind === 'sbirro' ? 0x211b18 : 0x5c5b60,
-        shirtPrint: ed.kind === 'sbirro' ? 'SBIRRO' : 'PARON',
-        hairStyle: ed.kind === 'sbirro' ? 'cop_cap' : 'slick_paron',
-        holdGun: ed.kind === 'sbirro',
-        sunglasses: ed.kind === 'paron',
-      });
+      const rig =
+        models.createCharacterRigSync(ed.kind === 'sbirro' ? 'sbirro' : 'paron') ??
+        createPS1Humanoid({
+          id: `enemy-${idx}`,
+          skinColor: 0xd4a98c,
+          shirtColor: ed.kind === 'sbirro' ? 0x1d3866 : 0x272a30,
+          pantsColor: ed.kind === 'sbirro' ? 0x162844 : 0x2e2e36,
+          hairColor: ed.kind === 'sbirro' ? 0x211b18 : 0x5c5b60,
+          shirtPrint: ed.kind === 'sbirro' ? 'SBIRRO' : 'PARON',
+          hairStyle: ed.kind === 'sbirro' ? 'cop_cap' : 'slick_paron',
+          holdGun: ed.kind === 'sbirro',
+          sunglasses: ed.kind === 'paron',
+        });
       group = rig.group;
       enemyRigs.set(`enemy-${idx}`, rig);
     }
@@ -1312,7 +1446,7 @@ export function buildLevel1Conselve(
       speaker: 'NO LABEL (CONSELVE)',
       color: '#d4af37',
       voiceId: 'nolabel_intro_2',
-      text: 'Prima cosa: prendi il Libro Nero PAE [TAB]. Poi svegliati con due Spritz, fai degrado in piazza — piscia sui 2 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!',
+      text: 'Prima cosa: prendi il Libro Nero PAE [TAB]. Poi svegliati con due Spritz, fai degrado in piazza — piscia sui 3 Autovelox e stendi gli sbirri — poi La Serte ti apre il retro del Supermercato!',
     },
   ];
 
@@ -1344,7 +1478,7 @@ export function buildLevel1Conselve(
       return {
         lines: [
           { ok: ok1, text: `Spritz Campari (${Math.min(s.spritzDrunk, 2)}/2)` },
-          { ok: ok2, text: `Piscia sui 2 Autovelox (${s.autoveloxFried}/${s.autoveloxTotal})` },
+          { ok: ok2, text: `Piscia sui 3 Autovelox (${s.autoveloxFried}/${s.autoveloxTotal})` },
           { ok: ok3, text: `Ostili stesi (${Math.min(s.enemiesDown, s.enemiesTarget)}/${s.enemiesTarget})` },
         ],
         readyToAdvance,

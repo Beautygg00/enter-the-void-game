@@ -128,8 +128,8 @@ export class ViewModelController {
     this.stickGroup.position.set(0.3, -0.22, -0.46);
     this.stickGroup.rotation.set(-0.55, 0.15, 0.12);
 
-    // Left-hand Spritz Campari glass
-    const spritzLiquid = createPS1Material({ color: 0xff4c18, emissive: 0x661a00, snap: false });
+    // Left-hand Spritz Campari glass (deep vivid Campari red!)
+    const spritzLiquid = createPS1Material({ color: 0xdc0618, emissive: 0x7a000b, snap: false });
     const cupGlass = createPS1Material({ color: 0xe6f8ff, transparent: true, opacity: 0.6, snap: false });
     const sliceMat = createPS1Material({ color: 0xffa61a, snap: false });
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.042, 0.16, 7), cupGlass);

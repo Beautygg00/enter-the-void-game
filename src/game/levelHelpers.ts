@@ -72,7 +72,7 @@ export function makeBlobShadow(radius = 0.65): THREE.Mesh {
 export function makeSpritzMesh(models?: ModelRegistry): THREE.Group {
   const g = new THREE.Group();
   const glassMat = createPS1Material({ color: 0xe6f8ff, transparent: true, opacity: 0.72 });
-  const liqMat = createPS1Material({ color: 0xff4814, emissive: 0x661a00 });
+  const liqMat = createPS1Material({ color: 0xdc0618, emissive: 0x7a000b });
   const orangeMat = createPS1Material({ color: 0xffaa00 });
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.26, 7), glassMat);
   cup.position.y = 0.14;

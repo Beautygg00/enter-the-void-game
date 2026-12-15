@@ -802,17 +802,25 @@ export function buildLevel3Capannone(
     ];
 
     for (const gd of goonDefs) {
-      const gRig = createPS1Humanoid({
-        id: gd.id,
-        skinColor: 0xd6b092,
-        shirtColor: 0x161820,
-        pantsColor: 0x101218,
-        hairColor: 0x1e1814,
-        shirtPrint: 'PARON',
-        hairStyle: 'slick_paron',
-        sunglasses: true,
-        holdGun: gd.holdGun,
-      });
+      const goonModelKey =
+        gd.kind === 'sbirro'
+          ? gd.id === 'paron-goon-1'
+            ? 'guardia'
+            : 'sbirro'
+          : 'paron';
+      const gRig =
+        models.createCharacterRigSync(goonModelKey) ??
+        createPS1Humanoid({
+          id: gd.id,
+          skinColor: 0xd6b092,
+          shirtColor: 0x161820,
+          pantsColor: 0x101218,
+          hairColor: 0x1e1814,
+          shirtPrint: 'PARON',
+          hairStyle: 'slick_paron',
+          sunglasses: true,
+          holdGun: gd.holdGun,
+        });
       gRig.group.add(makeBlobShadow(0.55));
       gRig.group.position.set(gd.gx, 0, gd.gz);
       scene.add(gRig.group);

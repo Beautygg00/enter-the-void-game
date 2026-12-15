@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { PS1HumanoidRig, SkinnedBoneEntry, SkinnedRigData } from '../game/characters';
+import type { ClipAnimData, PS1HumanoidRig, SkinnedBoneEntry, SkinnedRigData } from '../game/characters';
 import { configurePS1Texture, createPS1Material } from './ps1Material';
 
 interface ModelManifest {
@@ -19,6 +19,7 @@ export class ModelRegistry {
   private readonly loader = new GLTFLoader();
   private manifest: ModelManifest = {};
   private readonly cache = new Map<string, THREE.Object3D>();
+  private readonly animationsCache = new Map<string, THREE.AnimationClip[]>();
   private readonly inFlight = new Map<string, Promise<THREE.Object3D | null>>();
   private manifestPromise: Promise<void> | null = null;
   private coreInitPromise: Promise<void> | null = null;
@@ -138,6 +139,9 @@ export class ModelRegistry {
           }
         });
 
+        if (gltf.animations && gltf.animations.length > 0) {
+          this.animationsCache.set(key, gltf.animations);
+        }
         this.cache.set(key, root);
         return root;
       } catch {
@@ -336,6 +340,37 @@ export class ModelRegistry {
     const rootGroup = new THREE.Group();
     rootGroup.add(sceneClone);
 
+    let mixer: THREE.AnimationMixer | undefined;
+    let clipAnim: ClipAnimData | undefined;
+    const cachedClips = this.animationsCache.get(key);
+    if (cachedClips && cachedClips.length > 0) {
+      mixer = new THREE.AnimationMixer(sceneClone);
+      const actions = new Map<string, THREE.AnimationAction>();
+      for (const clip of cachedClips) {
+        const normName = clip.name.trim().toLowerCase();
+        const action = mixer.clipAction(clip);
+        if (normName === 'death' || normName === 'hit') {
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+        } else {
+          action.setLoop(THREE.LoopRepeat, Infinity);
+        }
+        actions.set(normName, action);
+      }
+      const initialKey = actions.has('idle') ? 'idle' : (actions.keys().next().value ?? null);
+      if (initialKey) {
+        actions.get(initialKey)?.play();
+        mixer.update(0.016);
+      }
+      clipAnim = {
+        mixer,
+        actions,
+        currentClip: initialKey,
+        lastTime: -1,
+        faceUpDeath: key === 'paron-boss',
+      };
+    }
+
     return {
       group: rootGroup,
       head,
@@ -346,6 +381,8 @@ export class ModelRegistry {
       rightLeg,
       materials,
       bones: skinnedRig,
+      mixer,
+      clipAnim,
     };
   }
 }

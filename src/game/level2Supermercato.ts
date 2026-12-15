@@ -421,17 +421,19 @@ export function buildLevel2Supermercato(
     { kind: 'paron', name: 'Cliente Zombie #3', x: 14, z: -12 },
   ];
   enemyDefs.forEach((ed, idx) => {
-    const rig = createPS1Humanoid({
-      id: `s-enemy-${idx}`,
-      skinColor: 0xd0a88c,
-      shirtColor: ed.kind === 'sbirro' ? 0x18345c : 0x272a30,
-      pantsColor: 0x1a1e24,
-      hairColor: ed.kind === 'sbirro' ? 0x201814 : 0x56555c,
-      shirtPrint: ed.kind === 'sbirro' ? 'SBIRRO' : 'PARON',
-      hairStyle: ed.kind === 'sbirro' ? 'cop_cap' : 'slick_paron',
-      holdGun: ed.kind === 'sbirro',
-      sunglasses: ed.kind === 'paron',
-    });
+    const rig =
+      models.createCharacterRigSync(ed.kind === 'sbirro' ? 'guardia' : 'paron') ??
+      createPS1Humanoid({
+        id: `s-enemy-${idx}`,
+        skinColor: 0xd0a88c,
+        shirtColor: ed.kind === 'sbirro' ? 0x18345c : 0x272a30,
+        pantsColor: 0x1a1e24,
+        hairColor: ed.kind === 'sbirro' ? 0x201814 : 0x56555c,
+        shirtPrint: ed.kind === 'sbirro' ? 'SBIRRO' : 'PARON',
+        hairStyle: ed.kind === 'sbirro' ? 'cop_cap' : 'slick_paron',
+        holdGun: ed.kind === 'sbirro',
+        sunglasses: ed.kind === 'paron',
+      });
     rig.group.add(makeBlobShadow(0.55));
     rig.group.position.set(ed.x, 0, ed.z);
     scene.add(rig.group);

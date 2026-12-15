@@ -71,6 +71,14 @@ export interface SkinnedRigData {
   lookYaw: number;
 }
 
+export interface ClipAnimData {
+  mixer: THREE.AnimationMixer;
+  actions: Map<string, THREE.AnimationAction>;
+  currentClip: string | null;
+  lastTime: number;
+  faceUpDeath?: boolean;
+}
+
 export interface PS1HumanoidRig {
   group: THREE.Group;
   head: THREE.Object3D;
@@ -82,6 +90,7 @@ export interface PS1HumanoidRig {
   materials: THREE.Material[];
   bones?: SkinnedRigData;
   mixer?: THREE.AnimationMixer;
+  clipAnim?: ClipAnimData;
 }
 
 function makeShirtTexture(
@@ -849,12 +858,15 @@ export function createPS1Humanoid(cfg: PS1HumanoidConfig): PS1HumanoidRig {
 const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _tmpQuatChar = new THREE.Quaternion();
 const _tmpQuatParent = new THREE.Quaternion();
+const _tmpQuatTarget = new THREE.Quaternion();
+const _tmpVecTarget = new THREE.Vector3();
 
 function poseBoneCharSpace(
   entry: SkinnedBoneEntry | undefined,
   rx: number,
   ry: number,
-  rz: number
+  rz: number,
+  blend = 0.28
 ): void {
   if (!entry) return;
   _tmpEuler.set(rx, ry, rz, 'YXZ');
@@ -863,24 +875,38 @@ function poseBoneCharSpace(
     .copy(entry.parentWorldRestQuatInv)
     .multiply(_tmpQuatChar)
     .multiply(entry.parentWorldRestQuat);
-  entry.bone.quaternion.copy(_tmpQuatParent).multiply(entry.restQuat);
+  _tmpQuatTarget.copy(_tmpQuatParent).multiply(entry.restQuat);
+  if (blend >= 0.99) {
+    entry.bone.quaternion.copy(_tmpQuatTarget);
+  } else {
+    entry.bone.quaternion.slerp(_tmpQuatTarget, blend);
+  }
 }
 
 export type PS1AnimMode =
   | 'idle'
   | 'idle_cool'
   | 'idle_smoke'
+  | 'seated_cards'
   | 'dj'
   | 'walk'
+  | 'run'
+  | 'aim_hold'
+  | 'shoot_recoil'
   | 'attack'
   | 'telegraph'
   | 'stunned'
   | 'slipped'
   | 'dead';
 
-function setHipsOffsetY(bones: SkinnedRigData, dy: number): void {
+function setHipsOffsetY(bones: SkinnedRigData, dy: number, blend = 0.25): void {
   if (!bones.hips) return;
-  bones.hips.bone.position.copy(bones.restHipsPos).addScaledVector(bones.hipsUpVec, dy);
+  _tmpVecTarget.copy(bones.restHipsPos).addScaledVector(bones.hipsUpVec, dy);
+  if (blend >= 0.99) {
+    bones.hips.bone.position.copy(_tmpVecTarget);
+  } else {
+    bones.hips.bone.position.lerp(_tmpVecTarget, blend);
+  }
 }
 
 function animateSkinnedHumanoid(
@@ -948,60 +974,124 @@ function animateSkinnedHumanoid(
     return;
   }
 
-  if (mode === 'telegraph') {
-    setHipsOffsetY(bones, 0);
-    poseBoneCharSpace(bones.hips, 0, -0.18, 0);
-    poseBoneCharSpace(bones.spine, 0.04, 0, 0);
-    poseBoneCharSpace(bones.chest, -0.06, -0.15, 0);
-    poseBoneCharSpace(bones.head, 0.05, 0.22, 0);
-    poseBoneCharSpace(bones.upperArmL, -0.4, 0, -0.2);
-    poseBoneCharSpace(bones.forearmL, -0.35, 0, 0);
-    poseBoneCharSpace(bones.upperArmR, -1.55, 0, 0.22);
-    poseBoneCharSpace(bones.forearmR, -0.4, 0, 0);
-    poseBoneCharSpace(bones.thighL, 0.15, 0, 0);
-    poseBoneCharSpace(bones.shinL, 0.15, 0, 0);
-    poseBoneCharSpace(bones.thighR, -0.15, 0, 0);
-    poseBoneCharSpace(bones.shinR, 0.15, 0, 0);
+  const armClearZ = bones.armsAlreadyRelaxed ? 0.08 : -0.24;
+
+  if (mode === 'shoot_recoil') {
+    // Crisp Manhunt/PS2 single-shot recoil snap: pistol arm kicks up & back, chest jolts slightly
+    const b = 0.62;
+    setHipsOffsetY(bones, -0.02, b);
+    poseBoneCharSpace(bones.hips, 0.04, -0.20, 0, b);
+    poseBoneCharSpace(bones.spine, -0.02, -0.04, 0, b);
+    poseBoneCharSpace(bones.chest, -0.10, -0.18, 0, b);
+    poseBoneCharSpace(bones.neck, 0.03, 0.14, 0, b);
+    poseBoneCharSpace(bones.head, 0.02, 0.24, 0, b);
+    poseBoneCharSpace(bones.upperArmL, -0.74, -0.34, armClearZ, b);
+    poseBoneCharSpace(bones.forearmL, -0.92, -0.22, 0, b);
+    poseBoneCharSpace(bones.upperArmR, -1.68, 0.14, -armClearZ, b);
+    poseBoneCharSpace(bones.forearmR, -0.34, 0.05, 0, b);
+    poseBoneCharSpace(bones.thighL, -0.16, 0, 0, b);
+    poseBoneCharSpace(bones.shinL, 0.22, 0, 0, b);
+    poseBoneCharSpace(bones.thighR, 0.18, 0, 0, b);
+    poseBoneCharSpace(bones.shinR, 0.14, 0, 0, b);
+    return;
+  }
+
+  if (mode === 'telegraph' || mode === 'aim_hold') {
+    // Braced Manhunt Weaver combat stance: steady pistol aimed straight at player, zero arm flapping!
+    const breath = Math.sin(t * 2.8) * 0.014;
+    const tighten = mode === 'telegraph' ? 1 : 0;
+    const b = mode === 'telegraph' ? 0.36 : 0.22;
+    setHipsOffsetY(bones, -0.022 + breath * 0.2, b);
+    poseBoneCharSpace(bones.hips, 0.04, -0.22, 0, b);
+    poseBoneCharSpace(bones.spine, 0.05, -0.04, 0, b);
+    poseBoneCharSpace(bones.chest, 0.03 + breath, -0.18, 0, b);
+    poseBoneCharSpace(bones.neck, -0.02, 0.16, 0, b);
+    poseBoneCharSpace(bones.head, 0.03 - tighten * 0.02, 0.26, 0, b);
+    poseBoneCharSpace(bones.upperArmL, -0.78 + breath, -0.36, armClearZ, b);
+    poseBoneCharSpace(bones.forearmL, -0.96, -0.24, 0, b);
+    poseBoneCharSpace(bones.upperArmR, -1.36 - tighten * 0.05 + breath, 0.16, -armClearZ, b);
+    poseBoneCharSpace(bones.forearmR, -0.12 + tighten * 0.03, 0.06, 0, b);
+    poseBoneCharSpace(bones.thighL, -0.16, 0, 0, b);
+    poseBoneCharSpace(bones.shinL, 0.22, 0, 0, b);
+    poseBoneCharSpace(bones.thighR, 0.18, 0, 0, b);
+    poseBoneCharSpace(bones.shinR, 0.14, 0, 0, b);
+    return;
+  }
+
+  if (mode === 'run') {
+    // Athletic Manhunt-style pursuit sprint: forward torso lean, straight parallel knees/feet, bent-elbow arm pump
+    const phase = t * 11.2;
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    const b = 0.34;
+    setHipsOffsetY(bones, -0.04 + Math.abs(c) * 0.045, b);
+    poseBoneCharSpace(bones.hips, 0.06, -s * 0.10, s * 0.03, b);
+    poseBoneCharSpace(bones.spine, 0.13, s * 0.07, -s * 0.02, b);
+    poseBoneCharSpace(bones.chest, 0.10, s * 0.12, 0, b);
+    poseBoneCharSpace(bones.neck, -0.08, -s * 0.06, 0, b);
+    poseBoneCharSpace(bones.head, -0.09, -s * 0.06, 0, b);
+
+    // Asymmetric stride: higher forward knee drive (-0.64) + strong trailing heel recovery bend (+0.92), zero duck-foot yaw!
+    const thighL = s > 0 ? s * 0.48 : s * 0.66;
+    const thighR = -s > 0 ? -s * 0.48 : -s * 0.66;
+    const shinL = 0.12 + Math.max(0, Math.sin(phase - 0.55)) * 0.92;
+    const shinR = 0.12 + Math.max(0, -Math.sin(phase - 0.55)) * 0.92;
+    poseBoneCharSpace(bones.thighL, thighL, 0, 0, b);
+    poseBoneCharSpace(bones.shinL, shinL, 0, 0, b);
+    poseBoneCharSpace(bones.thighR, thighR, 0, 0, b);
+    poseBoneCharSpace(bones.shinR, shinR, 0, 0, b);
+
+    // Bent-elbow athletic arm pump with clean torso clearance
+    poseBoneCharSpace(bones.upperArmL, -s * 0.64 - 0.08, 0, armClearZ, b);
+    poseBoneCharSpace(bones.forearmL, -0.78 - Math.max(0, -s) * 0.34, 0, 0, b);
+    poseBoneCharSpace(bones.upperArmR, s * 0.64 - 0.08, 0, -armClearZ, b);
+    poseBoneCharSpace(bones.forearmR, -0.78 - Math.max(0, s) * 0.34, 0, 0, b);
     return;
   }
 
   if (mode === 'walk') {
-    const phase = t * 8.5;
+    // Grounded patrol walk: natural straight-footed stride, subtle knee lift, clean arm clearance
+    const phase = t * 6.8;
     const s = Math.sin(phase);
-    setHipsOffsetY(bones, Math.abs(s) * 0.03);
-    poseBoneCharSpace(bones.hips, 0.03, -s * 0.06, 0);
-    poseBoneCharSpace(bones.spine, 0.03, s * 0.04, 0);
-    poseBoneCharSpace(bones.chest, 0.04, s * 0.09, 0);
-    poseBoneCharSpace(bones.neck, -0.02, -s * 0.04, 0);
-    poseBoneCharSpace(bones.head, -0.02, -s * 0.05, 0);
+    const b = 0.26;
+    setHipsOffsetY(bones, -0.012 + Math.abs(Math.cos(phase)) * 0.022, b);
+    poseBoneCharSpace(bones.hips, 0.02, -s * 0.05, s * 0.015, b);
+    poseBoneCharSpace(bones.spine, 0.03, s * 0.04, 0, b);
+    poseBoneCharSpace(bones.chest, 0.03, s * 0.07, 0, b);
+    poseBoneCharSpace(bones.neck, -0.02, -s * 0.04, 0, b);
+    poseBoneCharSpace(bones.head, -0.02, -s * 0.04, 0, b);
 
-    poseBoneCharSpace(bones.thighL, s * 0.45, 0, 0);
-    poseBoneCharSpace(bones.shinL, Math.max(0, Math.sin(phase - 0.6)) * 0.55, 0, 0);
-    poseBoneCharSpace(bones.thighR, -s * 0.45, 0, 0);
-    poseBoneCharSpace(bones.shinR, Math.max(0, -Math.sin(phase - 0.6)) * 0.55, 0, 0);
+    poseBoneCharSpace(bones.thighL, s * 0.36, 0, 0, b);
+    poseBoneCharSpace(bones.shinL, 0.06 + Math.max(0, Math.sin(phase - 0.55)) * 0.52, 0, 0, b);
+    poseBoneCharSpace(bones.thighR, -s * 0.36, 0, 0, b);
+    poseBoneCharSpace(bones.shinR, 0.06 + Math.max(0, -Math.sin(phase - 0.55)) * 0.52, 0, 0, b);
 
-    poseBoneCharSpace(bones.upperArmL, -s * 0.38, 0, -0.22);
-    poseBoneCharSpace(bones.forearmL, -0.35 - Math.max(0, -s) * 0.25, 0, 0);
-    poseBoneCharSpace(bones.upperArmR, s * 0.38, 0, 0.22);
-    poseBoneCharSpace(bones.forearmR, -0.35 - Math.max(0, s) * 0.25, 0, 0);
+    poseBoneCharSpace(bones.upperArmL, -s * 0.32, 0, armClearZ, b);
+    poseBoneCharSpace(bones.forearmL, -0.28 - Math.max(0, -s) * 0.22, 0, 0, b);
+    poseBoneCharSpace(bones.upperArmR, s * 0.32, 0, -armClearZ, b);
+    poseBoneCharSpace(bones.forearmR, -0.28 - Math.max(0, s) * 0.22, 0, 0, b);
     return;
   }
 
   if (mode === 'attack') {
-    const swing = Math.sin(t * 18) * 0.3;
-    setHipsOffsetY(bones, 0);
-    poseBoneCharSpace(bones.hips, 0.05, 0.15, 0);
-    poseBoneCharSpace(bones.spine, 0.06, 0.1, 0);
-    poseBoneCharSpace(bones.chest, 0.08, 0.18, 0);
-    poseBoneCharSpace(bones.head, -0.06, -0.22, 0);
-    poseBoneCharSpace(bones.upperArmL, -0.3, 0, -0.22);
-    poseBoneCharSpace(bones.forearmL, -0.45, 0, 0);
-    poseBoneCharSpace(bones.upperArmR, -1.35 + swing, 0, 0.22);
-    poseBoneCharSpace(bones.forearmR, -0.5, 0, 0);
-    poseBoneCharSpace(bones.thighL, 0.2, 0, 0);
-    poseBoneCharSpace(bones.shinL, 0.15, 0, 0);
-    poseBoneCharSpace(bones.thighR, -0.2, 0, 0);
-    poseBoneCharSpace(bones.shinR, 0.15, 0, 0);
+    // Heavy Manhunt melee brawler punch (for Paron in close quarters)
+    const cyc = (t * 2.6) % 1;
+    // Sharp punch snap on [0.35..0.60], guard/windup otherwise
+    const strike = cyc > 0.35 && cyc < 0.62 ? Math.sin(((cyc - 0.35) / 0.27) * Math.PI) : 0;
+    const b = 0.38;
+    setHipsOffsetY(bones, -0.025, b);
+    poseBoneCharSpace(bones.hips, 0.06, -0.22 + strike * 0.44, 0, b);
+    poseBoneCharSpace(bones.spine, 0.08, -0.10 + strike * 0.26, 0, b);
+    poseBoneCharSpace(bones.chest, 0.10, -0.18 + strike * 0.42, 0, b);
+    poseBoneCharSpace(bones.head, -0.06, 0.20 - strike * 0.34, 0, b);
+    poseBoneCharSpace(bones.upperArmL, -0.78, -0.25, armClearZ, b);
+    poseBoneCharSpace(bones.forearmL, -1.10, -0.20, 0, b);
+    poseBoneCharSpace(bones.upperArmR, -0.52 - strike * 1.05, 0.20 - strike * 0.35, -armClearZ, b);
+    poseBoneCharSpace(bones.forearmR, -1.15 + strike * 0.85, 0.12, 0, b);
+    poseBoneCharSpace(bones.thighL, -0.18, 0, 0, b);
+    poseBoneCharSpace(bones.shinL, 0.22, 0, 0, b);
+    poseBoneCharSpace(bones.thighR, 0.20, 0, 0, b);
+    poseBoneCharSpace(bones.shinR, 0.14, 0, 0, b);
     return;
   }
 
@@ -1114,6 +1204,40 @@ function animateSkinnedHumanoid(
     return;
   }
 
+  if (mode === 'seated_cards') {
+    // Seated on a café chair playing Venetian Briscola: knees bent 90°, left hand holding cards over table
+    const breath = Math.sin(t * 2.0);
+    const think = Math.sin(t * 1.15);
+    const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.58, 0.58);
+    bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
+
+    setHipsOffsetY(bones, -0.36 + breath * 0.005);
+    poseBoneCharSpace(bones.hips, 0.04, 0, think * 0.012);
+    poseBoneCharSpace(bones.spine, 0.07 + breath * 0.01, 0, -think * 0.01);
+    poseBoneCharSpace(bones.chest, 0.09 + breath * 0.014, bones.lookYaw * 0.22, 0);
+    poseBoneCharSpace(bones.neck, -0.02, bones.lookYaw * 0.24, 0);
+    poseBoneCharSpace(
+      bones.head,
+      0.10 + think * 0.03,
+      bones.lookYaw * 0.52 + Math.sin(t * 0.85) * 0.05,
+      think * 0.025
+    );
+
+    // Left arm raised slightly forward holding the fan of cards over the table
+    poseBoneCharSpace(bones.upperArmL, -0.62 + breath * 0.02, -0.18, -0.26);
+    poseBoneCharSpace(bones.forearmL, -0.78 + Math.sin(t * 1.8) * 0.04, -0.22, -0.04);
+    // Right arm resting near table edge, subtle card-tapping motion
+    poseBoneCharSpace(bones.upperArmR, -0.44 - breath * 0.015, 0.14, 0.26);
+    poseBoneCharSpace(bones.forearmR, -0.56 + Math.sin(t * 2.2) * 0.06, 0.18, 0.04);
+
+    // Seated legs: thighs forward ~82°, shins straight down ~82°
+    poseBoneCharSpace(bones.thighL, -1.42, 0.08, -0.05);
+    poseBoneCharSpace(bones.shinL, 1.42, 0, 0);
+    poseBoneCharSpace(bones.thighR, -1.42, -0.08, 0.05);
+    poseBoneCharSpace(bones.shinR, 1.42, 0, 0);
+    return;
+  }
+
   // Idle: natural relaxed stance out of A-pose, subtle breathing, sway & head-look toward player
   const breath = Math.sin(t * 2.1);
   const sway = Math.sin(t * 1.05);
@@ -1157,6 +1281,64 @@ export function animatePS1Humanoid(
     if (lm.emissive) {
       lm.emissive.setHex(hitFlash ? 0xff2222 : mode === 'telegraph' ? 0x551100 : 0x000000);
     }
+  }
+
+  if (rig.clipAnim) {
+    const { mixer, actions } = rig.clipAnim;
+    const dt =
+      rig.clipAnim.lastTime < 0 ? 0.016 : THREE.MathUtils.clamp(t - rig.clipAnim.lastTime, 0, 0.08);
+    rig.clipAnim.lastTime = t;
+
+    // Boss Finale: fall cleanly flat on his back face-up (a pancia in su) so his face stays clearly visible
+    if (mode === 'dead' && rig.clipAnim.faceUpDeath) {
+      const k = Math.min(1, dt * 8.5);
+      rig.group.rotation.x = THREE.MathUtils.lerp(rig.group.rotation.x, -Math.PI * 0.48, k);
+      rig.group.position.y = THREE.MathUtils.lerp(rig.group.position.y, 0.22, k);
+      return;
+    }
+
+    let targetClip = 'idle';
+    if (mode === 'dead') targetClip = 'death';
+    else if (mode === 'slipped' || mode === 'stunned') targetClip = 'hit';
+    else if (mode === 'shoot_recoil') targetClip = 'shoot';
+    else if (mode === 'attack') targetClip = 'punch';
+    else if (mode === 'run') targetClip = 'run';
+    else if (mode === 'walk') targetClip = 'walk';
+    else targetClip = 'idle'; // idle, aim_hold, telegraph
+
+    if (mode === 'slipped') {
+      rig.group.rotation.x = -Math.PI * 0.42;
+      rig.group.position.y = 0.26;
+    } else {
+      rig.group.rotation.x = 0;
+      rig.group.position.y = 0;
+    }
+
+    if (!actions.has(targetClip)) {
+      targetClip = actions.has('idle') ? 'idle' : (actions.keys().next().value ?? '');
+    }
+
+    if (targetClip && targetClip !== rig.clipAnim.currentClip) {
+      const next = actions.get(targetClip);
+      const prev = rig.clipAnim.currentClip ? actions.get(rig.clipAnim.currentClip) : undefined;
+      if (next) {
+        next.enabled = true;
+        next.setEffectiveWeight(1);
+        const isOneShot = targetClip === 'death' || targetClip === 'hit';
+        if (isOneShot || targetClip === 'shoot') {
+          next.reset();
+        }
+        next.play();
+        if (prev && prev !== next) {
+          const fade = targetClip === 'death' || targetClip === 'hit' || targetClip === 'shoot' ? 0.1 : 0.18;
+          prev.crossFadeTo(next, fade, false);
+        }
+        rig.clipAnim.currentClip = targetClip;
+      }
+    }
+
+    mixer.update(dt);
+    return;
   }
 
   if (rig.bones) {
@@ -1205,12 +1387,17 @@ export function animatePS1Humanoid(
     return;
   }
 
-  if (mode === 'walk') {
-    const s = Math.sin(t * 9.0);
-    rig.leftLeg.rotation.x = s * 0.55;
-    rig.rightLeg.rotation.x = -s * 0.55;
-    rig.leftArm.rotation.x = -s * 0.45;
-    rig.rightArm.rotation.x = s * 0.45;
+  if (mode === 'walk' || mode === 'run') {
+    const s = Math.sin(t * (mode === 'run' ? 11.2 : 7.5));
+    rig.leftLeg.rotation.x = s * (mode === 'run' ? 0.65 : 0.45);
+    rig.rightLeg.rotation.x = -s * (mode === 'run' ? 0.65 : 0.45);
+    rig.leftArm.rotation.x = -s * (mode === 'run' ? 0.55 : 0.35);
+    rig.rightArm.rotation.x = s * (mode === 'run' ? 0.55 : 0.35);
+  } else if (mode === 'aim_hold' || mode === 'shoot_recoil') {
+    rig.rightArm.rotation.x = mode === 'shoot_recoil' ? -1.68 : -1.36;
+    rig.leftArm.rotation.x = -0.65;
+    rig.leftLeg.rotation.x = -0.15;
+    rig.rightLeg.rotation.x = 0.15;
   } else if (mode === 'attack') {
     rig.rightArm.rotation.x = -1.35 + Math.sin(t * 18) * 0.3;
     rig.leftArm.rotation.x = -0.3;

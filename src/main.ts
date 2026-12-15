@@ -191,7 +191,7 @@ const stats: LevelStats = {
   spritzDrunk: 0,
   litersPeed: 0,
   autoveloxFried: 0,
-  autoveloxTotal: 2,
+  autoveloxTotal: 3,
   enemiesDown: 0,
   enemiesTarget: 4,
   comunePeed: false,
@@ -225,7 +225,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   stats.spritzDrunk = 0;
   stats.litersPeed = 0;
   stats.autoveloxFried = 0;
-  stats.autoveloxTotal = startAct === 1 ? 2 : startAct === 2 ? 1 : 0;
+  stats.autoveloxTotal = startAct === 1 ? 3 : startAct === 2 ? 1 : 0;
   stats.enemiesDown = 0;
   stats.enemiesTarget = startAct === 1 ? 4 : startAct === 2 ? 4 : 0;
   stats.comunePeed = false;
@@ -244,7 +244,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
 function resetActCounters(act: 1 | 2 | 3): void {
   stats.actNumber = act;
   stats.autoveloxFried = 0;
-  stats.autoveloxTotal = act === 1 ? 2 : act === 2 ? 1 : 0;
+  stats.autoveloxTotal = act === 1 ? 3 : act === 2 ? 1 : 0;
   stats.enemiesDown = 0;
   stats.enemiesTarget = act === 1 ? 4 : act === 2 ? 4 : 0;
 }
@@ -1615,7 +1615,9 @@ function loop(nowMs: number): void {
               ? 'idle_cool'
               : npc.id === 'matteo'
                 ? 'idle_smoke'
-                : 'idle';
+                : npc.id === 'merdavic' || npc.id === 'yanez'
+                  ? 'seated_cards'
+                  : 'idle';
         animatePS1Humanoid(rig, npcAnimMode, t, false, lookYaw);
       }
     }
@@ -1782,13 +1784,14 @@ function loop(nowMs: number): void {
           if (t >= en.telegraphUntil) {
             en.state = 'chase';
             const isParonBoss = en.id === 'paron-boss';
-            en.attackCooldown = t + (isParonBoss ? 1.15 : 1.85);
+            en.attackCooldown = t + (isParonBoss ? 0.95 : 1.15);
+            en.recoilUntil = t + 0.22;
             const muzzle = en.position.clone().add(new THREE.Vector3(0, 1.35, 0));
             const aim = playerPos.clone().add(new THREE.Vector3(0, -0.25, 0));
             if (hasLineOfSight(muzzle, aim, world.colliders)) {
               const dir = aim.sub(muzzle).normalize();
               const angles = isParonBoss ? [-0.1, 0, 0.1] : [0];
-              const speed = isParonBoss ? 22 : 17.5;
+              const speed = isParonBoss ? 23 : 21;
               const dmg = isParonBoss ? 10 : 8;
               for (const angle of angles) {
                 const shotDir =
@@ -1836,26 +1839,34 @@ function loop(nowMs: number): void {
             }
             resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
             en.mesh.position.set(en.position.x, 0, en.position.z);
-            if (rig) animatePS1Humanoid(rig, 'walk', t, t < en.hitFlashUntil);
+            const bossMode = en.recoilUntil && t < en.recoilUntil ? 'shoot_recoil' : 'run';
+            if (rig) animatePS1Humanoid(rig, bossMode, t, t < en.hitFlashUntil);
 
             if (dist <= 22 && t >= en.attackCooldown) {
               const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
               if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
                 en.state = 'telegraph';
-                en.telegraphUntil = t + 0.42;
+                en.telegraphUntil = t + 0.34;
                 audio.playEnemyTelegraph();
               }
             }
           } else {
             const preferred = en.kind === 'sbirro' ? 8.5 : 1.5;
-            if (dist > preferred) {
-              const spd = en.kind === 'cane' ? 4.8 : en.kind === 'paron' ? 3.8 : 3.2;
+            const inRecoil = Boolean(en.recoilUntil && t < en.recoilUntil);
+            if (dist > preferred && !inRecoil) {
+              const spd = en.kind === 'cane' ? 4.8 : en.kind === 'paron' ? 4.4 : 3.9;
               en.position.addScaledVector(toPlayer, spd * dt);
               resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
               en.mesh.position.set(en.position.x, 0, en.position.z);
-              if (rig) animatePS1Humanoid(rig, 'walk', t, t < en.hitFlashUntil);
+              if (rig) animatePS1Humanoid(rig, 'run', t, t < en.hitFlashUntil);
             } else {
-              if (rig) animatePS1Humanoid(rig, 'attack', t, t < en.hitFlashUntil);
+              const holdMode =
+                en.kind === 'sbirro'
+                  ? inRecoil
+                    ? 'shoot_recoil'
+                    : 'aim_hold'
+                  : 'attack';
+              if (rig) animatePS1Humanoid(rig, holdMode, t, t < en.hitFlashUntil);
             }
 
             if (en.kind === 'sbirro') {
@@ -1863,12 +1874,12 @@ function loop(nowMs: number): void {
                 const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
                 if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
                   en.state = 'telegraph';
-                  en.telegraphUntil = t + 0.55;
+                  en.telegraphUntil = t + 0.32;
                   audio.playEnemyTelegraph();
                 }
               }
             } else if (dist <= 2.1 && t >= en.attackCooldown) {
-              en.attackCooldown = t + 1.25;
+              en.attackCooldown = t + 1.05;
               const dmg = en.kind === 'cane' ? 6 : 9;
               damagePlayer(dmg, 0.8);
             }
