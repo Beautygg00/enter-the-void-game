@@ -140,16 +140,16 @@ export class AudioEngine {
   public playSporca(
     voiceId: string,
     opts?: { priority?: 'high' | 'normal'; cooldownMs?: number; perIdCooldownMs?: number; volume?: number }
-  ): void {
-    if (!this.ctx || !this.masterGain || !this.voiceManifest[voiceId]) return;
+  ): boolean {
+    if (!this.ctx || !this.masterGain || !this.voiceManifest[voiceId]) return false;
     const priority = opts?.priority ?? 'normal';
     const nowMs = performance.now();
 
     if (priority === 'normal') {
-      if (this.activeVoiceSource && this.activeVoicePriority === 'high') return;
-      if (nowMs - this.lastSporcaAt < (opts?.cooldownMs ?? 1900)) return;
+      if (this.activeVoiceSource && this.activeVoicePriority === 'high') return false;
+      if (nowMs - this.lastSporcaAt < (opts?.cooldownMs ?? 1900)) return false;
       if (opts?.perIdCooldownMs && nowMs - (this.perIdCooldown.get(voiceId) ?? 0) < opts.perIdCooldownMs) {
-        return;
+        return false;
       }
     }
 
@@ -178,16 +178,17 @@ export class AudioEngine {
       this.activeVoiceSource = src;
       this.activeVoicePriority = priority;
     });
+    return true;
   }
 
   public playRandomSporca(
     ids: string[],
     opts?: { priority?: 'high' | 'normal'; cooldownMs?: number; volume?: number }
-  ): void {
-    if (ids.length === 0) return;
+  ): string | null {
+    if (ids.length === 0) return null;
     const pool = ids.length > 1 ? ids.filter((id) => id !== this.lastSporcaId) : ids;
     const chosen = pool[Math.floor(Math.random() * pool.length)];
-    this.playSporca(chosen, opts);
+    return this.playSporca(chosen, opts) ? chosen : null;
   }
 
   public isMuted(): boolean {

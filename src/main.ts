@@ -45,6 +45,7 @@ const FLASH_WORDS = [
   'HITTA MALISSIMO',
   'FIKA',
   'NATURALMENTE',
+  'ISH!',
   'DIOCAN',
   "I'M ABOCIA",
   'FLEXIMAN',
@@ -464,14 +465,22 @@ function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: st
   awardCombo(points, label, flashWord, true);
   if (flashWord === 'NATURALMENTE') {
     audio.playSporca('naturalmente', { priority: 'normal', cooldownMs: 1800, volume: 1.0 });
+  } else if (flashWord === 'ISH!') {
+    audio.playSporca('ish', { priority: 'normal', cooldownMs: 1800, volume: 1.0 });
   } else if (player.combo >= 3) {
-    audio.playRandomSporca(['naturalmente', 'ouuuu'], { priority: 'normal', cooldownMs: 1900, volume: 1.0 });
+    const played = audio.playRandomSporca(['naturalmente', 'ouuuu', 'ish'], {
+      priority: 'normal',
+      cooldownMs: 1900,
+      volume: 1.0,
+    });
+    if (played === 'ish') hud.triggerFlash('ISH!', 220);
   } else {
-    audio.playRandomSporca(['naturalmente', 'ssseh', 'ouuuu'], {
+    const played = audio.playRandomSporca(['naturalmente', 'ssseh', 'ouuuu', 'ish'], {
       priority: 'normal',
       cooldownMs: 2100,
       volume: 0.98,
     });
+    if (played === 'ish') hud.triggerFlash('ISH!', 220);
   }
   const dropKind = Math.random() < 0.45 ? 'spritz' : 'ammo';
   world.spawnPickup(dropKind, en.position);
@@ -887,7 +896,12 @@ function performKick(now: number): void {
   if (hitSomething) {
     hitstopTimer = 0.028;
     if (Math.random() < 0.45) {
-      audio.playRandomSporca(['ssseh', 'ouuuu'], { priority: 'normal', cooldownMs: 2200, volume: 0.95 });
+      const played = audio.playRandomSporca(['ssseh', 'ouuuu', 'ish'], {
+        priority: 'normal',
+        cooldownMs: 2200,
+        volume: 0.95,
+      });
+      if (played === 'ish') hud.triggerFlash('ISH!', 220);
     }
   }
 }
