@@ -35,7 +35,7 @@ import type {
   WeaponId,
 } from './game/types';
 import { ViewModelController } from './game/weapons';
-import { computeRankBadge, GameHUD } from './ui/hud';
+import { computeEndScoreBreakdown, computeRankBadge, GameHUD } from './ui/hud';
 import { MobileControls } from './ui/mobileControls';
 import { enterImmersive, isPhoneLike, showBootNote, watchInterruptions } from './ui/immersive';
 
@@ -182,8 +182,13 @@ const stats: LevelStats = {
   litersPeed: 0,
   autoveloxFried: 0,
   autoveloxTotal: 3,
+  totalAutoveloxFried: 0,
   enemiesDown: 0,
   enemiesTarget: 4,
+  totalEnemiesDown: 0,
+  secretRoomsFound: 0,
+  secretRoomsTotal: 1,
+  cleanRun: true,
   comunePeed: false,
   suvsPeed: 0,
   slipsCaused: 0,
@@ -217,8 +222,13 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   stats.litersPeed = 0;
   stats.autoveloxFried = 0;
   stats.autoveloxTotal = startAct === 1 ? 3 : startAct === 2 ? 1 : 0;
+  stats.totalAutoveloxFried = 0;
   stats.enemiesDown = 0;
   stats.enemiesTarget = startAct === 1 ? 4 : startAct === 2 ? 6 : 0;
+  stats.totalEnemiesDown = 0;
+  stats.secretRoomsFound = 0;
+  stats.secretRoomsTotal = 1;
+  stats.cleanRun = startAct === 1;
   stats.comunePeed = false;
   stats.suvsPeed = 0;
   stats.slipsCaused = 0;
@@ -384,15 +394,21 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
     const unlocked = unlockAct(3);
     hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
   }
-  hud.showEndScreen(player, stats, reason, currentUsername);
 
   const fullRun = isVictory && runStartedFromAct1 && !runUsedRestart && !isDevTest;
   const devPreview = isDevMode() && (isDevTest || !fullRun);
-  const rankBadge = computeRankBadge(player, reason);
+  if (!isDevTest) {
+    stats.cleanRun = fullRun;
+  }
+
+  const breakdown = computeEndScoreBreakdown(player.score, stats, reason);
+  const rankBadge = computeRankBadge(breakdown.totalScore, reason);
+
+  hud.showEndScreen(player, stats, reason, currentUsername, breakdown);
 
   void submitRun({
     username: currentUsername,
-    score: player.score,
+    score: breakdown.totalScore,
     timeSeconds: stats.timeSeconds,
     rankBadge,
     spritzDrunk: stats.spritzDrunk,
@@ -460,6 +476,7 @@ function killEnemy(en: EnemyEntity, label: string, points: number, flashWord: st
     return;
   }
   stats.enemiesDown++;
+  stats.totalEnemiesDown++;
   audio.playKillFlash();
   xeroxBurst = 0.85;
   awardCombo(points, label, flashWord, true);
@@ -1333,12 +1350,17 @@ hud.onDevTestFinale(() => {
   currentUsername = validName;
   saveUsername(validName);
   resetRunState(3);
-  player.score = 4250;
-  stats.timeSeconds = 215;
-  stats.spritzDrunk = 4;
-  stats.litersPeed = 3.2;
+  player.score = 17400;
+  stats.timeSeconds = 265;
+  stats.totalAutoveloxFried = 4;
+  stats.totalEnemiesDown = 19;
+  stats.spritzDrunk = 5;
+  stats.litersPeed = 3.4;
+  stats.secretRoomsFound = 0;
+  stats.secretRoomsTotal = 1;
+  stats.cleanRun = true;
   stats.bossDefeated = true;
-  stats.maxCombo = 4;
+  stats.maxCombo = 5;
   hud.hideBootScreen();
   void audio.init().then(() => {
     void audio.loadInstrumentalSlot('victory').then((label) => hud.setTrackName(label));
@@ -1525,6 +1547,7 @@ function loop(nowMs: number): void {
       }
 
       stats.autoveloxFried++;
+      stats.totalAutoveloxFried++;
       audio.playExplosion();
       audio.playSporca(stats.autoveloxFried % 2 === 1 ? 'ommioddio' : 'naturalmente', {
         priority: 'high',

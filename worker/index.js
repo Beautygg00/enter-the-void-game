@@ -142,7 +142,23 @@ async function fetchTopLeaderboard(env, limit = 20) {
   )
     .bind(limit)
     .all();
-  return res.results || [];
+  return (res.results || []).map((row, idx) => ({ ...row, rank: idx + 1 }));
+}
+
+async function fetchLeaderboardWindow(env, placement, beforeCount = 4, afterCount = 12) {
+  const safePlace = Math.max(1, Number(placement) || 1);
+  const offset = Math.max(0, safePlace - 1 - beforeCount);
+  const limit = beforeCount + 1 + afterCount;
+  const res = await env.DB.prepare(
+    `SELECT id, username, score, time_seconds AS timeSeconds, rank_badge AS rankBadge,
+            spritz_drunk AS spritzDrunk, liters_peed AS litersPeed, created_at AS createdAt
+     FROM leaderboard_scores
+     ORDER BY score DESC, time_seconds ASC, id ASC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(limit, offset)
+    .all();
+  return (res.results || []).map((row, idx) => ({ ...row, rank: offset + idx + 1 }));
 }
 
 async function checkRateLimit(env, ip) {
@@ -253,9 +269,36 @@ export default {
         } catch (err) {
           return jsonResponse(request, { error: 'Errore salvataggio classifica', detail: String(err) }, 500);
         }
+      } else {
+        try {
+          const rankRow = await env.DB.prepare(
+            `SELECT COUNT(*) + 1 AS placement
+             FROM leaderboard_scores
+             WHERE score > ?
+                OR (score = ? AND time_seconds < ?)`
+          )
+            .bind(score, score, timeSeconds)
+            .first();
+          if (rankRow && typeof rankRow.placement === 'number') {
+            placement = rankRow.placement;
+          }
+        } catch {
+          placement = null;
+        }
       }
 
       const entries = await fetchTopLeaderboard(env, 20);
+      let aroundEntries = entries;
+      let totalRuns = entries.length;
+      try {
+        const countRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM leaderboard_scores`).first();
+        if (countRow && typeof countRow.total === 'number') totalRuns = countRow.total;
+        if (placement && placement > 1) {
+          aroundEntries = await fetchLeaderboardWindow(env, placement, 4, 12);
+        }
+      } catch {
+        // fallback cleanly to top 20 entries
+      }
       const rewardStatus = await getRewardStatus(env);
 
       let rewardToken = null;
@@ -273,6 +316,8 @@ export default {
         saved,
         placement,
         entries,
+        aroundEntries,
+        totalRuns,
         rewardToken,
         rewardReady: rewardStatus.rewardReady,
         rewardTitle: rewardStatus.rewardTitle,

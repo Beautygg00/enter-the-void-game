@@ -9,6 +9,7 @@ const LOCAL_LB_KEY = 'etv_local_leaderboard';
 
 export interface LeaderboardEntry {
   id?: number;
+  rank?: number;
   username: string;
   score: number;
   timeSeconds: number;
@@ -34,6 +35,8 @@ export interface SubmitRunResult {
   saved: boolean;
   placement: number | null;
   entries: LeaderboardEntry[];
+  aroundEntries: LeaderboardEntry[];
+  totalRuns: number;
   rewardToken: string | null;
   rewardReady: boolean;
   rewardTitle: string;
@@ -198,12 +201,16 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
       throw new Error(data.error || `HTTP ${res.status}`);
     }
     const entries = Array.isArray(data.entries) ? data.entries : [];
+    const aroundEntries = Array.isArray(data.aroundEntries) ? data.aroundEntries : [];
+    const totalRuns = typeof data.totalRuns === 'number' ? data.totalRuns : entries.length;
     if (entries.length > 0) writeLocalLeaderboard(entries);
     return {
       online: true,
       saved: Boolean(data.saved),
       placement: typeof data.placement === 'number' ? data.placement : null,
       entries,
+      aroundEntries,
+      totalRuns,
       rewardToken: data.rewardToken ?? null,
       rewardReady: Boolean(data.rewardReady),
       rewardTitle: data.rewardTitle || 'ENTER THE VOID — BONUS TRACK',
@@ -217,12 +224,20 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
       entries = fb.entries;
       placement = fb.placement;
       saved = true;
+    } else if (entries.length > 0) {
+      const higher = entries.filter(
+        (e) => e.score > payload.score || (e.score === payload.score && e.timeSeconds < payload.timeSeconds)
+      ).length;
+      placement = higher + 1;
     }
+    const rankedLocal = entries.map((e, i) => ({ ...e, rank: i + 1 }));
     return {
       online: false,
       saved,
       placement,
-      entries,
+      entries: rankedLocal,
+      aroundEntries: rankedLocal,
+      totalRuns: rankedLocal.length,
       rewardToken: null,
       rewardReady: false,
       rewardTitle: 'ENTER THE VOID — BONUS TRACK',

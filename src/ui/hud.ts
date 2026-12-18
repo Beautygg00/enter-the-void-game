@@ -19,12 +19,66 @@ export function formatDuration(totalSec: number): string {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-export function computeRankBadge(player: PlayerState, reason: 'victory' | 'dead'): string {
+export interface EndScoreBreakdown {
+  baseScore: number;
+  timeBonus: number;
+  veloxBonus: number;
+  secretBonus: number;
+  cleanBonus: number;
+  totalScore: number;
+}
+
+interface EndRankTier {
+  min: number;
+  short: string;
+  name: string;
+  color: string;
+}
+
+const MAX_RANK_SCALE = 25000;
+const END_RANK_TIERS: EndRankTier[] = [
+  { min: 0, short: 'ABOCIA', name: 'ABOCIA', color: '#9e9e96' },
+  { min: 8000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
+  { min: 12000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
+  { min: 16000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
+  { min: 20000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
+  { min: 25000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
+];
+
+export function computeEndScoreBreakdown(
+  baseScore: number,
+  stats: LevelStats,
+  reason: 'victory' | 'dead'
+): EndScoreBreakdown {
+  const base = Math.max(0, Math.round(baseScore));
+  if (reason === 'dead') {
+    return { baseScore: base, timeBonus: 0, veloxBonus: 0, secretBonus: 0, cleanBonus: 0, totalScore: base };
+  }
+  const timeBonus =
+    stats.timeSeconds <= 300 ? 2500 : stats.timeSeconds <= 420 ? 1500 : stats.timeSeconds <= 540 ? 500 : 0;
+  const veloxCount = Math.min(4, Math.max(0, stats.totalAutoveloxFried));
+  const veloxBonus = veloxCount >= 4 ? 2000 : veloxCount * 350;
+  const secretBonus = Math.max(0, stats.secretRoomsFound) * 3500;
+  const cleanBonus = stats.cleanRun ? 2000 : 0;
+  const totalScore = base + timeBonus + veloxBonus + secretBonus + cleanBonus;
+  return { baseScore: base, timeBonus, veloxBonus, secretBonus, cleanBonus, totalScore };
+}
+
+function getRankTierForScore(score: number): EndRankTier & { index: number } {
+  for (let i = END_RANK_TIERS.length - 1; i >= 0; i--) {
+    if (score >= END_RANK_TIERS[i].min) return { ...END_RANK_TIERS[i], index: i };
+  }
+  return { ...END_RANK_TIERS[0], index: 0 };
+}
+
+function fmtPts(n: number): string {
+  return Math.round(n).toLocaleString('it-IT');
+}
+
+export function computeRankBadge(scoreOrPlayer: number | PlayerState, reason: 'victory' | 'dead'): string {
   if (reason === 'dead') return 'LASCIATO AGLI SCIACALLI IN PADANIA';
-  if (player.score >= 5500) return 'SINDACO DI CONSELVE';
-  if (player.score >= 3500) return 'VENETO D’ACCIAIO';
-  if (player.score >= 1800) return 'TOSO SVEGLIO';
-  return 'ABOCIA';
+  const total = typeof scoreOrPlayer === 'number' ? scoreOrPlayer : scoreOrPlayer.score;
+  return getRankTierForScore(total).name;
 }
 
 export class GameHUD {
@@ -81,14 +135,44 @@ export class GameHUD {
   private devToggleBtn!: HTMLButtonElement;
   private devTestFinaleBtn!: HTMLButtonElement;
   private devResetUnlockBtn!: HTMLButtonElement;
+  private endPanelEl!: HTMLDivElement;
+  private endStep1El!: HTMLDivElement;
+  private endStep2El!: HTMLDivElement;
+  private endTgFrameEl!: HTMLImageElement;
+  private endTunerCanvas!: HTMLCanvasElement;
+  private endGoS2Btn!: HTMLButtonElement;
+  private endBackS1Btn!: HTMLButtonElement;
+  private endDeadActionsEl!: HTMLDivElement;
   private endLbStatusEl!: HTMLDivElement;
-  private endLbListEl!: HTMLDivElement;
+  private endLbLivePosEl!: HTMLSpanElement;
+  private endLbGapEl!: HTMLSpanElement;
+  private endLbToggleBtn!: HTMLButtonElement;
+  private endLbClimbViewEl!: HTMLDivElement;
+  private endLbRivalsEl!: HTMLDivElement;
+  private endLbMeEl!: HTMLDivElement;
+  private endLbTop10El!: HTMLDivElement;
   private rewardBoxEl!: HTMLDivElement;
   private rewardTitleEl!: HTMLDivElement;
   private rewardBodyEl!: HTMLDivElement;
   private assetsReady = false;
 
   private flashTimeout = 0;
+  private endAudioCtx: AudioContext | null = null;
+  private endS1Token = 0;
+  private endS2Token = 0;
+  private endSkipS1 = false;
+  private endSkipS2 = false;
+  private endActiveStep: 1 | 2 = 1;
+  private endShowingTop10 = false;
+  private endNeedleTrail: number[] = [];
+  private endLastRun: {
+    reason: 'victory' | 'dead';
+    username: string;
+    stats: LevelStats;
+    breakdown: EndScoreBreakdown;
+    finalRank: EndRankTier & { index: number };
+  } | null = null;
+  private endLastResult: SubmitRunResult | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -295,23 +379,118 @@ export class GameHUD {
       </div>
 
       <div class="overlay-screen" id="end-screen" style="display:none">
-        <div class="end-panel">
-          <div id="end-headline" style="color:#39ff14;font-weight:bold;letter-spacing:0.12em;font-size:13px">
-            TELECONSELVE // CARCER CITY NEWS — EDIZIONE STRAORDINARIA
+        <div class="end-panel" id="end-panel">
+          <!-- SCHERMATA 1: TELECONSELVE + VERBALE + SINTONIZZATORE RANGO -->
+          <div class="end-step" id="end-step-1">
+            <div class="end-topbar">
+              <span class="end-topbar-left" id="end-headline">TELECONSELVE · EDIZIONE STRAORDINARIA</span>
+              <span class="end-topbar-right" id="end-status-right">DISCO LIBERATO</span>
+            </div>
+            <div class="tg-frame-wrap">
+              <img class="tg-frame" id="end-tg-frame" src="assets/existing/frames/teleconselve-pae.jpg" alt="TeleConselve" />
+            </div>
+
+            <div class="end-tally-section">
+              <div class="end-tally-row">
+                <span class="end-tally-label">TEMPO</span>
+                <span class="end-tally-dots"></span>
+                <span class="end-tally-val" id="end-v-time">--:--</span>
+                <span class="end-tally-bonus" id="end-b-time"></span>
+              </div>
+              <div class="end-tally-row">
+                <span class="end-tally-label">VELOX &amp; CASSE</span>
+                <span class="end-tally-dots"></span>
+                <span class="end-tally-val" id="end-v-velox">- / 4</span>
+                <span class="end-tally-bonus" id="end-b-velox"></span>
+              </div>
+              <div class="end-tally-row">
+                <span class="end-tally-label">STANZE SEGRETE</span>
+                <span class="end-tally-dots"></span>
+                <span class="end-tally-val" id="end-v-secret">- / 1</span>
+                <span class="end-tally-bonus" id="end-b-secret"></span>
+              </div>
+              <div class="end-tally-row">
+                <span class="end-tally-label">LITRI DI PISCIO</span>
+                <span class="end-tally-dots"></span>
+                <span class="end-tally-val" id="end-v-pee" style="color:#e5d283">---</span>
+                <span class="end-tally-bonus"></span>
+              </div>
+              <div class="end-tally-row">
+                <span class="end-tally-label" style="color:#f0f0e8;font-weight:700">TOTALE<span class="end-tally-sub" id="end-v-substats"></span></span>
+                <span class="end-tally-dots"></span>
+                <span class="end-total-val" id="end-v-score">0</span>
+              </div>
+            </div>
+
+            <div class="end-rank-zone" id="end-rank-zone">
+              <div class="end-tuner-head">
+                <span>SINTONIA RANGO</span>
+                <span id="end-tuner-readout" style="color:#f0f0e8;font-weight:700">0 / 25.000</span>
+              </div>
+              <canvas class="end-tuner-canvas" id="end-tuner-canvas"></canvas>
+              <div class="end-verdict-wrap">
+                <div class="rank-badge" id="end-rank">---</div>
+                <div class="end-verdict-sub" id="end-verdict-sub">CLICCA O PREMI SPAZIO PER SALTARE</div>
+              </div>
+            </div>
+
+            <div class="end-footer">
+              <button class="end-btn-solid end-btn-full" id="end-go-s2-btn" type="button">
+                AVANTI → TRACCIA PREMIO &amp; CLASSIFICA
+              </button>
+              <div id="end-dead-actions" style="display:none;width:100%;gap:8px;justify-content:space-between;align-items:center">
+                <button class="end-btn-solid" id="end-dead-replay-btn" type="button" style="flex:1">RIGIOCA DALL’ATTO 01</button>
+                <button class="end-btn-ghost" id="end-dead-lb-btn" type="button">CLASSIFICA</button>
+                <button class="end-btn-ghost" id="end-dead-menu-btn" type="button">MENU</button>
+              </div>
+            </div>
           </div>
-          <img class="tg-frame" src="assets/existing/frames/telegiornale.jpg" alt="TeleConselve" />
-          <div id="end-stats" class="stats-table"></div>
-          <div class="rank-badge" id="end-rank"></div>
-          <div class="reward-box" id="reward-box" style="display:none">
-            <div class="reward-box-title" id="reward-title">PREMIO VITTORIA // TRACCIA SEGRETA</div>
-            <div id="reward-body" style="font-size:12px;color:#d8f8e4;line-height:1.4"></div>
+
+          <!-- SCHERMATA 2: TRACCIA PREMIO + SCALATA CLASSIFICA REALE -->
+          <div class="end-step hidden" id="end-step-2">
+            <div class="end-topbar">
+              <span class="end-topbar-left">PREMIO &amp; CLASSIFICA CONSELVE</span>
+              <span class="end-topbar-right" id="end-s2-rank-summary">---</span>
+            </div>
+
+            <div class="reward-box" id="reward-box" style="display:none">
+              <img class="reward-cover-thumb" src="assets/existing/cover.jpeg" alt="Enter the Void" />
+              <div class="reward-meta">
+                <span class="reward-tag">PREMIO SBLOCCATO · ATTO 1→3</span>
+                <div class="reward-box-title" id="reward-title">TRACCIA SEGRETA BONUS</div>
+                <div id="reward-body" style="font-size:11.5px;color:#c2d4de;line-height:1.35"></div>
+              </div>
+            </div>
+
+            <div class="end-lb-section">
+              <div class="end-lb-head">
+                <div class="end-lb-pos-wrap">
+                  <span>POSIZIONE</span>
+                  <span class="end-lb-live-pos" id="end-lb-live-pos">---</span>
+                </div>
+                <div class="end-lb-right-meta">
+                  <span class="end-lb-gap" id="end-lb-gap"></span>
+                  <button class="end-btn-ghost" id="end-lb-toggle-btn" type="button" style="padding:3px 8px;font-size:11px">TOP 10</button>
+                </div>
+              </div>
+              <div class="end-lb-status-note" id="end-lb-status">Aggiornamento classifica...</div>
+
+              <div class="end-lb-viewport" id="end-lb-climb-view">
+                <div class="end-lb-track" id="end-lb-rivals"></div>
+                <div class="end-lb-row-me" id="end-lb-me" style="display:none"></div>
+              </div>
+
+              <div class="end-lb-top10 hidden" id="end-lb-top10"></div>
+            </div>
+
+            <div class="end-footer">
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="end-btn-solid" id="replay-btn" type="button">RIGIOCA DALL’ATTO 01</button>
+                <button class="end-btn-ghost" id="end-menu-btn" type="button">MENU</button>
+              </div>
+              <button class="end-btn-ghost" id="end-back-s1-btn" type="button">← RISULTATO</button>
+            </div>
           </div>
-          <div class="end-lb-box">
-            <div id="end-lb-status" style="font-size:11px;color:#88f7ff;font-weight:bold"></div>
-            <div class="lb-list" id="end-lb-list" style="max-height:145px"></div>
-          </div>
-          <button class="btn-primary" id="replay-btn">RIGIOCA DALL’ATTO 01</button>
-          <button class="btn-secondary" id="end-menu-btn">TORNA AL MENU</button>
         </div>
       </div>
     `;
@@ -368,8 +547,22 @@ export class GameHUD {
     this.devToggleBtn = this.root.querySelector('#dev-toggle-btn')!;
     this.devTestFinaleBtn = this.root.querySelector('#dev-test-finale-btn')!;
     this.devResetUnlockBtn = this.root.querySelector('#dev-reset-unlock-btn')!;
+    this.endPanelEl = this.root.querySelector('#end-panel')!;
+    this.endStep1El = this.root.querySelector('#end-step-1')!;
+    this.endStep2El = this.root.querySelector('#end-step-2')!;
+    this.endTgFrameEl = this.root.querySelector('#end-tg-frame')!;
+    this.endTunerCanvas = this.root.querySelector('#end-tuner-canvas')!;
+    this.endGoS2Btn = this.root.querySelector('#end-go-s2-btn')!;
+    this.endBackS1Btn = this.root.querySelector('#end-back-s1-btn')!;
+    this.endDeadActionsEl = this.root.querySelector('#end-dead-actions')!;
     this.endLbStatusEl = this.root.querySelector('#end-lb-status')!;
-    this.endLbListEl = this.root.querySelector('#end-lb-list')!;
+    this.endLbLivePosEl = this.root.querySelector('#end-lb-live-pos')!;
+    this.endLbGapEl = this.root.querySelector('#end-lb-gap')!;
+    this.endLbToggleBtn = this.root.querySelector('#end-lb-toggle-btn')!;
+    this.endLbClimbViewEl = this.root.querySelector('#end-lb-climb-view')!;
+    this.endLbRivalsEl = this.root.querySelector('#end-lb-rivals')!;
+    this.endLbMeEl = this.root.querySelector('#end-lb-me')!;
+    this.endLbTop10El = this.root.querySelector('#end-lb-top10')!;
     this.rewardBoxEl = this.root.querySelector('#reward-box')!;
     this.rewardTitleEl = this.root.querySelector('#reward-title')!;
     this.rewardBodyEl = this.root.querySelector('#reward-body')!;
@@ -382,6 +575,48 @@ export class GameHUD {
     });
     this.usernameInput.addEventListener('input', () => {
       this.usernameErrorEl.textContent = '';
+    });
+
+    this.endGoS2Btn.addEventListener('click', () => {
+      this.playEndClick(620, 0.045, 0.04);
+      this.showEndStep(2);
+    });
+    this.root.querySelector('#end-dead-lb-btn')!.addEventListener('click', () => {
+      this.playEndClick(620, 0.045, 0.04);
+      this.showEndStep(2);
+    });
+    this.endBackS1Btn.addEventListener('click', () => {
+      this.playEndClick(420, 0.04, 0.035);
+      this.showEndStep(1, false);
+    });
+    this.endLbToggleBtn.addEventListener('click', () => {
+      this.endShowingTop10 = !this.endShowingTop10;
+      this.endLbClimbViewEl.classList.toggle('hidden', this.endShowingTop10);
+      this.endLbTop10El.classList.toggle('hidden', !this.endShowingTop10);
+      const posTxt = this.endLastResult?.placement ? `#${this.endLastResult.placement}` : 'TU';
+      this.endLbToggleBtn.textContent = this.endShowingTop10 ? `MIA POS. (${posTxt})` : 'TOP 10';
+    });
+    this.endPanelEl.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('button, a, audio')) return;
+      if (this.endActiveStep === 1) this.endSkipS1 = true;
+      else this.endSkipS2 = true;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this.endScreen.style.display === 'none') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (this.endActiveStep === 1) this.endSkipS1 = true;
+        else this.endSkipS2 = true;
+      } else if (e.code === 'Enter' && this.endActiveStep === 1 && this.endLastRun?.reason === 'victory') {
+        e.preventDefault();
+        this.showEndStep(2);
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (this.endScreen.style.display !== 'none' && this.endActiveStep === 1 && this.endLastRun) {
+        this.drawEndTuner(this.endLastRun.breakdown.totalScore, true);
+      }
     });
   }
 
@@ -410,10 +645,12 @@ export class GameHUD {
   public onReturnToMenu(cb: () => void): void {
     this.root.querySelector('#menu-btn')!.addEventListener('click', cb);
     this.root.querySelector('#end-menu-btn')!.addEventListener('click', cb);
+    this.root.querySelector('#end-dead-menu-btn')!.addEventListener('click', cb);
   }
 
   public onReplay(cb: () => void): void {
     this.root.querySelector('#replay-btn')!.addEventListener('click', cb);
+    this.root.querySelector('#end-dead-replay-btn')!.addEventListener('click', cb);
   }
 
   public onLockBannerClick(cb: () => void): void {
@@ -438,6 +675,8 @@ export class GameHUD {
   }
 
   public stopRewardAudio(): void {
+    this.endS1Token++;
+    this.endS2Token++;
     const audioEl = this.rewardBodyEl.querySelector<HTMLAudioElement>('#reward-audio');
     if (audioEl) {
       audioEl.pause();
@@ -857,46 +1096,672 @@ export class GameHUD {
     ctx.fill();
   }
 
+  private playEndClick(freq = 640, dur = 0.025, vol = 0.035, type: OscillatorType = 'square'): void {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      if (!this.endAudioCtx) this.endAudioCtx = new AC();
+      if (this.endAudioCtx.state === 'suspended') void this.endAudioCtx.resume();
+      const o = this.endAudioCtx.createOscillator();
+      const g = this.endAudioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, this.endAudioCtx.currentTime);
+      g.gain.setValueAtTime(vol, this.endAudioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0008, this.endAudioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(this.endAudioCtx.destination);
+      o.start();
+      o.stop(this.endAudioCtx.currentTime + dur);
+    } catch {
+      // ignore audio autoplay blocks
+    }
+  }
+
+  private playEndThud(isMax: boolean): void {
+    this.playEndClick(isMax ? 110 : 88, 0.22, 0.07, 'sawtooth');
+    window.setTimeout(() => this.playEndClick(isMax ? 440 : 293.66, 0.14, 0.05, 'square'), 50);
+    if (isMax) {
+      window.setTimeout(() => this.playEndClick(554.37, 0.16, 0.05, 'square'), 120);
+      window.setTimeout(() => this.playEndClick(659.25, 0.28, 0.06, 'triangle'), 200);
+    }
+  }
+
+  private endSleep(ms: number, checkStop: () => boolean): Promise<void> {
+    return new Promise((res) => {
+      if (checkStop()) return res();
+      const t0 = performance.now();
+      const loop = (): void => {
+        if (checkStop() || performance.now() - t0 >= ms) return res();
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
+  }
+
+  private endTween(
+    from: number,
+    to: number,
+    ms: number,
+    checkStop: () => boolean,
+    fn: (val: number, u: number) => void
+  ): Promise<void> {
+    return new Promise((res) => {
+      if (checkStop()) {
+        fn(to, 1);
+        return res();
+      }
+      const t0 = performance.now();
+      let lastClick = 0;
+      const step = (now: number): void => {
+        if (checkStop()) {
+          fn(to, 1);
+          return res();
+        }
+        const u = Math.min(1, (now - t0) / ms);
+        const e = 1 - Math.pow(1 - u, 3);
+        fn(from + (to - from) * e, u);
+        if (now - lastClick > 52 && u < 0.94) {
+          lastClick = now;
+          this.playEndClick(420 + u * 260, 0.02, 0.022);
+        }
+        if (u < 1) requestAnimationFrame(step);
+        else res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  private drawEndTuner(scoreVal: number, locked = false): void {
+    const canvas = this.endTunerCanvas;
+    if (!canvas || canvas.clientWidth === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = canvas.clientWidth;
+    const cssH = canvas.clientHeight || 54;
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    const padX = 12;
+    const trackW = cssW - padX * 2;
+    const axisY = Math.round(cssH * 0.44);
+    const toX = (pts: number): number => padX + Math.min(1, Math.max(0, pts / MAX_RANK_SCALE)) * trackW;
+
+    for (let p = 0; p <= MAX_RANK_SCALE; p += 500) {
+      const x = Math.round(toX(p)) + 0.5;
+      const isMajor = END_RANK_TIERS.some((r) => r.min === p);
+      const h = isMajor ? 13 : p % 2500 === 0 ? 8 : 4;
+      ctx.strokeStyle = p <= scoreVal ? (p >= 25000 ? '#a8d0e6' : '#f0f0e8') : '#383838';
+      ctx.lineWidth = isMajor ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, axisY - h);
+      ctx.lineTo(x, axisY);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#444444';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, axisY + 0.5);
+    ctx.lineTo(padX + trackW, axisY + 0.5);
+    ctx.stroke();
+
+    const needleX = toX(scoreVal);
+    const curRank = getRankTierForScore(scoreVal);
+    ctx.strokeStyle = scoreVal >= 25000 ? '#a8d0e6' : '#f0f0e8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX, axisY + 0.5);
+    ctx.lineTo(needleX, axisY + 0.5);
+    ctx.stroke();
+
+    const narrow = cssW < 410;
+    const lblFont = narrow ? 'bold 9px "Courier New", monospace' : 'bold 10px "Courier New", monospace';
+    ctx.font = lblFont;
+    ctx.textBaseline = 'top';
+    END_RANK_TIERS.forEach((r, idx) => {
+      const rx = toX(r.min);
+      const reached = scoreVal >= r.min;
+      const isActive = curRank.index === idx;
+      ctx.fillStyle = isActive ? r.color : reached ? '#999990' : '#4a4a45';
+      ctx.textAlign = idx === 0 ? 'left' : idx === END_RANK_TIERS.length - 1 ? 'right' : 'center';
+      const lx = idx === 0 ? padX : idx === END_RANK_TIERS.length - 1 ? padX + trackW : rx;
+      const label = narrow && idx === END_RANK_TIERS.length - 1 ? 'ACCIAIO' : narrow && idx === 3 ? 'FLEXI' : r.short;
+      ctx.fillText(label, lx, axisY + 6);
+      ctx.font = narrow ? '9px "Courier New", monospace' : '10px "Courier New", monospace';
+      ctx.fillStyle = isActive ? '#f0f0e8' : '#4a4a45';
+      ctx.fillText(r.min === 0 ? '0' : `${r.min / 1000}K`, lx, axisY + 18);
+      ctx.font = lblFont;
+    });
+
+    if (!locked && this.endNeedleTrail.length > 1) {
+      this.endNeedleTrail.forEach((tx, i) => {
+        const alpha = (i / this.endNeedleTrail.length) * 0.25;
+        ctx.strokeStyle = `rgba(214, 31, 44, ${alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx, 4);
+        ctx.lineTo(tx, axisY + 4);
+        ctx.stroke();
+      });
+    }
+
+    const nColor = locked && scoreVal >= 25000 ? '#a8d0e6' : '#d61f2c';
+    ctx.strokeStyle = nColor;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(needleX, 3);
+    ctx.lineTo(needleX, axisY + 5);
+    ctx.stroke();
+
+    ctx.fillStyle = nColor;
+    ctx.beginPath();
+    ctx.moveTo(needleX, 10);
+    ctx.lineTo(needleX - 5, 2);
+    ctx.lineTo(needleX + 5, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  private showEndStep(step: 1 | 2, triggerAnim = true): void {
+    this.endActiveStep = step;
+    this.endStep1El.classList.toggle('hidden', step !== 1);
+    this.endStep2El.classList.toggle('hidden', step !== 2);
+    const target = step === 1 ? this.endStep1El : this.endStep2El;
+    target.classList.remove('end-cut-in');
+    void target.offsetWidth;
+    target.classList.add('end-cut-in');
+
+    if (step === 1) {
+      if (triggerAnim) void this.playEndStep1();
+      else if (this.endLastRun) {
+        requestAnimationFrame(() => this.drawEndTuner(this.endLastRun!.breakdown.totalScore, true));
+      }
+    } else {
+      void this.playEndStep2();
+    }
+  }
+
+  private async playEndStep1(): Promise<void> {
+    const run = this.endLastRun;
+    if (!run) return;
+    const tok = ++this.endS1Token;
+    this.endSkipS1 = false;
+    this.endNeedleTrail = [];
+    const stop = (): boolean => this.endSkipS1 || tok !== this.endS1Token;
+
+    const { stats, breakdown, finalRank, reason } = run;
+    const rankZone = this.root.querySelector<HTMLDivElement>('#end-rank-zone')!;
+    const vTitle = this.root.querySelector<HTMLDivElement>('#end-rank')!;
+    const vSub = this.root.querySelector<HTMLDivElement>('#end-verdict-sub')!;
+    const readout = this.root.querySelector<HTMLSpanElement>('#end-tuner-readout')!;
+    const scoreEl = this.root.querySelector<HTMLSpanElement>('#end-v-score')!;
+
+    this.endPanelEl.classList.remove('end-jolt');
+    rankZone.classList.remove('end-xerox-flash');
+    this.endGoS2Btn.style.opacity = '0.35';
+    this.endGoS2Btn.style.background = '#f0f0e8';
+    this.endGoS2Btn.style.borderColor = '#f0f0e8';
+
+    const vTime = this.root.querySelector<HTMLSpanElement>('#end-v-time')!;
+    const bTime = this.root.querySelector<HTMLSpanElement>('#end-b-time')!;
+    const vVelox = this.root.querySelector<HTMLSpanElement>('#end-v-velox')!;
+    const bVelox = this.root.querySelector<HTMLSpanElement>('#end-b-velox')!;
+    const vSecret = this.root.querySelector<HTMLSpanElement>('#end-v-secret')!;
+    const bSecret = this.root.querySelector<HTMLSpanElement>('#end-b-secret')!;
+    const vPee = this.root.querySelector<HTMLSpanElement>('#end-v-pee')!;
+    const vSubstats = this.root.querySelector<HTMLSpanElement>('#end-v-substats')!;
+
+    vTime.textContent = '--:--';
+    bTime.textContent = '';
+    vVelox.textContent = '- / 4';
+    bVelox.textContent = '';
+    vSecret.textContent = `- / ${stats.secretRoomsTotal}`;
+    vSecret.style.color = '#f0f0e8';
+    bSecret.textContent = '';
+    vPee.textContent = '---';
+    vSubstats.textContent = '';
+    scoreEl.textContent = '0';
+
+    vTitle.textContent = '---';
+    vTitle.style.color = '#555555';
+    vSub.textContent = 'CLICCA O PREMI SPAZIO PER SALTARE';
+    vSub.style.color = '#777770';
+    readout.textContent = '0 / 25.000';
+    requestAnimationFrame(() => this.drawEndTuner(0, false));
+
+    let running = 0;
+    await this.endSleep(160, stop);
+    if (tok !== this.endS1Token) return;
+
+    // 1. TEMPO
+    await this.endTween(0, stats.timeSeconds, 320, stop, (v) => {
+      vTime.textContent = formatDuration(Math.round(v));
+    });
+    if (tok !== this.endS1Token) return;
+    bTime.textContent = breakdown.timeBonus > 0 ? `+${fmtPts(breakdown.timeBonus)}` : '';
+    this.playEndClick(740, 0.04, 0.04);
+    running += breakdown.timeBonus;
+    scoreEl.textContent = fmtPts(running);
+    await this.endSleep(140, stop);
+
+    // 2. VELOX & CASSE
+    const veloxCount = Math.min(4, Math.max(0, stats.totalAutoveloxFried));
+    await this.endTween(0, veloxCount, 240, stop, (v) => {
+      vVelox.textContent = `${Math.round(v)} / 4`;
+    });
+    if (tok !== this.endS1Token) return;
+    bVelox.textContent = breakdown.veloxBonus > 0 ? `+${fmtPts(breakdown.veloxBonus)}` : '';
+    this.playEndClick(740, 0.04, 0.04);
+    running += breakdown.veloxBonus;
+    scoreEl.textContent = fmtPts(running);
+    await this.endSleep(140, stop);
+
+    // 3. STANZE SEGRETE
+    const foundSecret = stats.secretRoomsFound > 0;
+    vSecret.textContent = `${stats.secretRoomsFound} / ${stats.secretRoomsTotal}`;
+    vSecret.style.color = foundSecret ? '#a8d0e6' : '#d61f2c';
+    bSecret.textContent = foundSecret ? `+${fmtPts(breakdown.secretBonus)}` : '???';
+    bSecret.style.color = foundSecret ? '#a8d0e6' : '#884444';
+    this.playEndClick(foundSecret ? 920 : 210, 0.07, 0.05);
+    running += breakdown.secretBonus;
+    scoreEl.textContent = fmtPts(running);
+    await this.endSleep(150, stop);
+
+    // 4. LITRI DI PISCIO
+    vPee.textContent = `${stats.litersPeed.toFixed(1)} L`;
+    this.playEndClick(680, 0.035, 0.035);
+    await this.endSleep(130, stop);
+
+    // 5. TOTALE (with Spritz + KO inline)
+    vSubstats.textContent = `(SPRITZ ${stats.spritzDrunk} · ${stats.totalEnemiesDown} KO)`;
+    await this.endTween(running, breakdown.totalScore, 360, stop, (v) => {
+      scoreEl.textContent = fmtPts(v);
+    });
+    if (tok !== this.endS1Token) return;
+    scoreEl.textContent = fmtPts(breakdown.totalScore);
+    this.playEndClick(820, 0.05, 0.045);
+    await this.endSleep(150, stop);
+
+    if (reason === 'dead') {
+      this.drawEndTuner(breakdown.totalScore, true);
+      readout.textContent = `${fmtPts(breakdown.totalScore)} / 25.000`;
+      vTitle.textContent = 'CADUTO IN PADANIA';
+      vTitle.style.color = '#d61f2c';
+      vSub.textContent = `CADUTO ALL’ATTO ${stats.actNumber} · LASCIATO AGLI SCIACALLI`;
+      vSub.style.color = '#d61f2c';
+      this.playEndThud(false);
+      return;
+    }
+
+    // 6. ANALOG CRT NEEDLE SWEEP
+    const sweepDur = Math.min(1750, Math.max(820, 620 + finalRank.index * 200));
+    let lastNotch = -1;
+    let lastRankIdx = -1;
+    await new Promise<void>((res) => {
+      if (stop()) {
+        this.drawEndTuner(breakdown.totalScore, true);
+        return res();
+      }
+      const t0 = performance.now();
+      const step = (now: number): void => {
+        if (stop()) {
+          this.drawEndTuner(breakdown.totalScore, true);
+          return res();
+        }
+        const u = Math.min(1, (now - t0) / sweepDur);
+        let eased: number;
+        if (u < 0.86) {
+          const p = u / 0.86;
+          eased = (1 - Math.pow(1 - p, 3.4)) * 1.025;
+        } else {
+          const p = (u - 0.86) / 0.14;
+          eased = 1.025 - 0.025 * Math.sin(p * Math.PI * 0.5);
+        }
+        const cur = Math.max(0, breakdown.totalScore * eased);
+        const notch = Math.floor(cur / 1000);
+        if (notch !== lastNotch && u < 0.88) {
+          lastNotch = notch;
+          this.playEndClick(260 + Math.min(25, notch) * 24, 0.018, 0.025, 'square');
+        }
+        const rk = getRankTierForScore(cur);
+        if (rk.index !== lastRankIdx) {
+          lastRankIdx = rk.index;
+          vTitle.textContent = rk.name;
+          vTitle.style.color = rk.color;
+          this.playEndClick(340 + rk.index * 110, 0.055, 0.045, 'square');
+        }
+        const trackW = (this.endTunerCanvas.clientWidth || 500) - 24;
+        this.endNeedleTrail.push(12 + Math.min(1, cur / MAX_RANK_SCALE) * trackW);
+        if (this.endNeedleTrail.length > 7) this.endNeedleTrail.shift();
+        readout.textContent = `${fmtPts(Math.min(breakdown.totalScore, cur))} / 25.000`;
+        this.drawEndTuner(cur, false);
+        if (u < 1) requestAnimationFrame(step);
+        else res();
+      };
+      requestAnimationFrame(step);
+    });
+    if (tok !== this.endS1Token) return;
+
+    // 7. LOCK + XEROX FLASH
+    this.drawEndTuner(breakdown.totalScore, true);
+    readout.textContent = `${fmtPts(breakdown.totalScore)} / 25.000`;
+    vTitle.textContent = finalRank.name;
+    vTitle.style.color = finalRank.color;
+    if (finalRank.index === END_RANK_TIERS.length - 1) {
+      vSub.textContent = 'RANGO MASSIMO · LEGGENDA DELLA BASSA';
+      vSub.style.color = '#a8d0e6';
+    } else {
+      const nextR = END_RANK_TIERS[finalRank.index + 1];
+      vSub.textContent = `-${fmtPts(Math.max(0, nextR.min - breakdown.totalScore))} PTS A ${nextR.name}`;
+      vSub.style.color = '#f0f0e8';
+    }
+
+    rankZone.classList.remove('end-xerox-flash');
+    this.endPanelEl.classList.remove('end-jolt');
+    void rankZone.offsetWidth;
+    rankZone.classList.add('end-xerox-flash');
+    this.endPanelEl.classList.add('end-jolt');
+    this.playEndThud(finalRank.index === END_RANK_TIERS.length - 1);
+
+    this.endGoS2Btn.style.opacity = '1';
+    this.endGoS2Btn.style.background = '#a8d0e6';
+    this.endGoS2Btn.style.borderColor = '#a8d0e6';
+  }
+
+  private buildClimbList(): {
+    rows: Array<{ rank: number; username: string; score: number; rankBadge: string; isMe: boolean }>;
+    finalPos: number;
+    startPos: number;
+    aboveScore: number | null;
+    top10: Array<{ rank: number; username: string; score: number; rankBadge: string; isMe: boolean }>;
+  } {
+    const run = this.endLastRun!;
+    const res = this.endLastResult;
+    const myScore = run.breakdown.totalScore;
+    const myBadge = run.finalRank.short;
+    const myName = run.username;
+
+    const rawWindow = (res?.aroundEntries?.length ? res.aroundEntries : res?.entries) ?? [];
+    const baseEntries = rawWindow.map((e, idx) => ({
+      rank: typeof e.rank === 'number' ? e.rank : idx + 1,
+      username: e.username,
+      score: Math.round(e.score),
+      rankBadge: e.rankBadge || 'ABOCIA',
+      isMe: false,
+    }));
+
+    // Build rivals list (exclude exact saved self row if already present so we can animate our own row cleanly!)
+    let removedSelf = false;
+    const rivals: typeof baseEntries = [];
+    for (const row of baseEntries) {
+      if (
+        res?.saved &&
+        !removedSelf &&
+        row.username.toLowerCase() === myName.toLowerCase() &&
+        Math.abs(row.score - myScore) <= 1
+      ) {
+        removedSelf = true;
+        continue;
+      }
+      rivals.push(row);
+    }
+
+    const finalPos = Math.max(
+      1,
+      typeof res?.placement === 'number'
+        ? res.placement
+        : rivals.filter((r) => r.score > myScore).length + 1
+    );
+
+    // Normalize consecutive rank slots around finalPos so every rival sits in its real relative rank
+    const higherRivals = rivals.filter((r) => r.score > myScore || (r.score === myScore && r.rank < finalPos));
+    const lowerRivals = rivals.filter((r) => !higherRivals.includes(r));
+
+    const aboveRows = higherRivals
+      .slice(-4)
+      .map((r, i, arr) => ({ ...r, rank: finalPos - (arr.length - i) }))
+      .filter((r) => r.rank >= 1);
+    const belowRows = lowerRivals.slice(0, 12).map((r, i) => ({ ...r, rank: finalPos + 1 + i }));
+
+    const rows = [
+      ...aboveRows,
+      { rank: finalPos, username: myName, score: myScore, rankBadge: myBadge, isMe: true },
+      ...belowRows,
+    ];
+    const startPos = belowRows.length > 0 ? belowRows[belowRows.length - 1].rank : finalPos;
+    const aboveScore = aboveRows.length > 0 ? aboveRows[aboveRows.length - 1].score : null;
+
+    const topRaw = (res?.entries ?? []).slice(0, 10);
+    const top10 = topRaw.map((e, i) => ({
+      rank: typeof e.rank === 'number' ? e.rank : i + 1,
+      username: e.username,
+      score: Math.round(e.score),
+      rankBadge: e.rankBadge || 'ABOCIA',
+      isMe:
+        e.username.toLowerCase() === myName.toLowerCase() &&
+        Math.abs(Math.round(e.score) - myScore) <= 1,
+    }));
+
+    return { rows, finalPos, startPos, aboveScore, top10 };
+  }
+
+  private renderClimbFrame(
+    rivals: Array<{ rank: number; username: string; score: number; rankBadge: string }>,
+    minRank: number,
+    maxRank: number,
+    currentFloatRank: number,
+    currentDisplayScore: number,
+    myName: string,
+    myShortBadge: string,
+    isLocked: boolean
+  ): void {
+    const rowH = 26;
+    const visibleRows = this.endLbClimbViewEl.clientHeight
+      ? Math.max(4, Math.round(this.endLbClimbViewEl.clientHeight / rowH))
+      : 7;
+    const centerOffset = (visibleRows - 1) * 0.5;
+    const totalWindow = Math.max(1, maxRank - minRank + 1);
+    const slotIdx0 = Math.max(0, Math.min(totalWindow - 1, currentFloatRank - minRank));
+    const maxTopIdx = Math.max(0, totalWindow - visibleRows);
+    const viewTopFloat = Math.max(0, Math.min(maxTopIdx, slotIdx0 - centerOffset));
+    const playerZeroSlot = Math.round(slotIdx0);
+
+    let html = '';
+    for (let visualIdx = 0; visualIdx < totalWindow; visualIdx++) {
+      if (visualIdx === playerZeroSlot) continue;
+      const rivalIdx = visualIdx < playerZeroSlot ? visualIdx : visualIdx - 1;
+      const rv = rivals[rivalIdx];
+      if (!rv) continue;
+      const yPx = (visualIdx - viewTopFloat) * rowH;
+      if (yPx < -rowH * 2 || yPx > visibleRows * rowH + rowH * 2) continue;
+      const passed = visualIdx > playerZeroSlot;
+      const shownRank = minRank + visualIdx;
+      html += `
+        <div class="end-lb-row" style="position:absolute;left:0;right:0;top:0;transform:translateY(${yPx.toFixed(1)}px);color:${passed ? '#6b6b64' : '#b8b8b0'}">
+          <span style="overflow:hidden;text-overflow:ellipsis">
+            <span class="end-lb-rank-col" style="color:${passed ? '#555550' : '#f0f0e8'}">#${shownRank}</span>
+            <span>${escapeHtml(rv.username)}</span>
+            <span class="end-lb-badge-tag">[${escapeHtml(rv.rankBadge)}]</span>
+          </span>
+          <span style="flex-shrink:0">${fmtPts(rv.score)}</span>
+        </div>
+      `;
+    }
+    this.endLbRivalsEl.innerHTML = html;
+
+    const shownRankNum = Math.max(1, Math.round(currentFloatRank));
+    const meY = (slotIdx0 - viewTopFloat) * rowH;
+    this.endLbMeEl.style.display = 'flex';
+    this.endLbMeEl.style.transform = `translateY(${meY.toFixed(1)}px)`;
+    this.endLbMeEl.className = isLocked ? 'end-lb-row-me' : 'end-lb-row-me climbing';
+    this.endLbMeEl.innerHTML = `
+      <span style="overflow:hidden;text-overflow:ellipsis">
+        <span class="end-lb-rank-col">#${shownRankNum}</span>
+        <span>${escapeHtml(myName)}</span>
+        <span class="end-lb-badge-tag">[${escapeHtml(myShortBadge)}]</span>
+      </span>
+      <span style="flex-shrink:0">${fmtPts(currentDisplayScore)}</span>
+    `;
+    this.endLbLivePosEl.textContent = `#${shownRankNum}`;
+  }
+
+  private async playEndStep2(): Promise<void> {
+    const run = this.endLastRun;
+    if (!run) return;
+    const tok = ++this.endS2Token;
+    this.endSkipS2 = false;
+    const stop = (): boolean => this.endSkipS2 || tok !== this.endS2Token;
+
+    const summaryEl = this.root.querySelector<HTMLSpanElement>('#end-s2-rank-summary')!;
+    summaryEl.textContent =
+      run.reason === 'dead'
+        ? `CADUTO · ${fmtPts(run.breakdown.totalScore)} PTS`
+        : `${run.finalRank.short} · ${fmtPts(run.breakdown.totalScore)} PTS`;
+    summaryEl.style.color = run.reason === 'dead' ? '#d61f2c' : run.finalRank.color;
+
+    this.endShowingTop10 = false;
+    this.endLbClimbViewEl.classList.remove('hidden');
+    this.endLbTop10El.classList.add('hidden');
+    this.endLbToggleBtn.textContent = 'TOP 10';
+
+    if (!this.endLastResult) {
+      this.endLbLivePosEl.textContent = '...';
+      this.endLbGapEl.textContent = '';
+      this.endLbMeEl.style.display = 'none';
+      this.endLbRivalsEl.innerHTML = `<div class="end-lb-row" style="justify-content:center;color:#788894">Caricamento classifica...</div>`;
+      return;
+    }
+
+    const { rows, finalPos, startPos, aboveScore, top10 } = this.buildClimbList();
+    const rivals = rows.filter((r) => !r.isMe);
+    const minRank = rows.length > 0 ? rows[0].rank : finalPos;
+    const maxRank = rows.length > 0 ? rows[rows.length - 1].rank : finalPos;
+
+    // Render Top 10 alternate view
+    this.endLbTop10El.innerHTML =
+      top10.length > 0
+        ? top10
+            .map(
+              (r) => `
+          <div class="end-lb-row" style="background:${r.isMe ? '#a8d0e6' : 'transparent'};color:${r.isMe ? '#000' : '#b8b8b0'};font-weight:${r.isMe ? 700 : 400}">
+            <span style="overflow:hidden;text-overflow:ellipsis">
+              <span class="end-lb-rank-col" style="color:${r.isMe ? '#000' : '#f0f0e8'}">#${r.rank}</span>
+              <span>${escapeHtml(r.username)}</span>
+              <span class="end-lb-badge-tag">[${escapeHtml(r.rankBadge)}]</span>
+            </span>
+            <span style="flex-shrink:0">${fmtPts(r.score)}</span>
+          </div>
+        `
+            )
+            .join('')
+        : `<div class="end-lb-row" style="justify-content:center;color:#788894">Nessuna run registrata ancora.</div>`;
+
+    const myScore = run.breakdown.totalScore;
+    this.endLbGapEl.textContent = startPos > finalPos ? 'SCALATA...' : '';
+    this.endLbGapEl.style.color = '#8c8c84';
+
+    this.renderClimbFrame(rivals, minRank, maxRank, startPos, 0, run.username, run.finalRank.short, false);
+    await this.endSleep(200, stop);
+    if (tok !== this.endS2Token) return;
+
+    const climbSteps = Math.max(0, startPos - finalPos);
+    if (climbSteps > 0) {
+      const climbDur = Math.min(1650, Math.max(600, 420 + climbSteps * 95));
+      let lastRankTick = startPos;
+      await new Promise<void>((res) => {
+        if (stop()) {
+          this.renderClimbFrame(rivals, minRank, maxRank, finalPos, myScore, run.username, run.finalRank.short, true);
+          return res();
+        }
+        const t0 = performance.now();
+        const step = (now: number): void => {
+          if (stop()) {
+            this.renderClimbFrame(rivals, minRank, maxRank, finalPos, myScore, run.username, run.finalRank.short, true);
+            return res();
+          }
+          const u = Math.min(1, (now - t0) / climbDur);
+          const eased = 1 - Math.pow(1 - u, 3.1);
+          const curPos = startPos - (startPos - finalPos) * eased;
+          const curScore = Math.round(myScore * (0.4 + 0.6 * eased));
+          this.renderClimbFrame(rivals, minRank, maxRank, curPos, curScore, run.username, run.finalRank.short, false);
+          const intRank = Math.round(curPos);
+          if (intRank < lastRankTick) {
+            lastRankTick = intRank;
+            this.playEndClick(Math.min(1100, 380 + (startPos - intRank) * 32), 0.032, 0.038, 'square');
+          }
+          if (u < 1) requestAnimationFrame(step);
+          else res();
+        };
+        requestAnimationFrame(step);
+      });
+      if (tok !== this.endS2Token) return;
+    }
+
+    this.renderClimbFrame(rivals, minRank, maxRank, finalPos, myScore, run.username, run.finalRank.short, true);
+    this.playEndClick(880, 0.09, 0.05, 'triangle');
+
+    if (finalPos === 1) {
+      this.endLbGapEl.textContent = 'PRIMO A CONSELVE!';
+      this.endLbGapEl.style.color = '#a8d0e6';
+    } else if (aboveScore !== null) {
+      const diff = Math.max(1, aboveScore - myScore);
+      this.endLbGapEl.textContent = `-${fmtPts(diff)} PTS A #${finalPos - 1}`;
+      this.endLbGapEl.style.color = '#ebcc5e';
+    } else {
+      this.endLbGapEl.textContent = '';
+    }
+  }
+
   public showEndScreen(
     player: PlayerState,
     stats: LevelStats,
     reason: 'victory' | 'dead',
-    username = 'BOCIA'
+    username = 'BOCIA',
+    precomputed?: EndScoreBreakdown
   ): void {
     this.stopRewardAudio();
     this.showPlayHUD(false);
     this.bookOverlayEl.style.display = 'none';
     this.endScreen.style.display = 'flex';
-    const headlineEl = this.root.querySelector('#end-headline')!;
-    const rankEl = this.root.querySelector('#end-rank')!;
-    const statsEl = this.root.querySelector('#end-stats')!;
 
-    headlineEl.textContent =
-      reason === 'victory'
-        ? 'TELECONSELVE // SCANDALO A CONSELVE: ENTER THE VOID È FUORI!'
-        : 'TELECONSELVE // CARCER CITY NEWS — BOLLETTINO DI PROVINCIA';
+    const breakdown = precomputed ?? computeEndScoreBreakdown(player.score, stats, reason);
+    const finalRank = getRankTierForScore(breakdown.totalScore);
+    this.endLastRun = { reason, username, stats: { ...stats }, breakdown, finalRank };
+    this.endLastResult = null;
 
-    const rankTitle = computeRankBadge(player, reason);
-    rankEl.textContent = reason === 'dead' ? rankTitle : `RANGO: ${rankTitle}`;
-    statsEl.innerHTML = `
-      <div>Giocatore</div><b>${escapeHtml(username)}</b>
-      <div>Esito operazione</div><b>${reason === 'victory' ? 'DISCO ENTER THE VOID LIBERATO!' : `CADUTO ALL’ATTO ${stats.actNumber}`}</b>
-      <div>Tempo</div><b>${formatDuration(stats.timeSeconds)}</b>
-      <div>Punteggio Totale (Max ×${stats.maxCombo})</div><b>${player.score} PTS</b>
-      <div>Spritz Campari bevuti</div><b>${stats.spritzDrunk}</b>
-      <div>Litri pisciati in giro</div><b>${stats.litersPeed.toFixed(1)} L</b>
-      <div>Scivoloni causati</div><b>${stats.slipsCaused}</b>
-      <div>Autovelox / Casse / Props</div><b>${stats.autoveloxFried} / ${stats.propsBroken + stats.cartsKicked + stats.barrelsExploded}</b>
-      <div>Boss SUV Blindato</div><b>${stats.bossDefeated ? 'DISTRUTTO' : 'ANCORA INTERO'}</b>
-    `;
+    const headlineEl = this.root.querySelector<HTMLSpanElement>('#end-headline')!;
+    const statusRightEl = this.root.querySelector<HTMLSpanElement>('#end-status-right')!;
 
-    this.rewardBoxEl.style.display = reason === 'victory' ? 'flex' : 'none';
     if (reason === 'victory') {
-      this.rewardTitleEl.textContent = 'PREMIO VITTORIA // SBLOCCO IN CORSO...';
-      this.rewardBodyEl.textContent = 'Verifica completamento run con Cloudflare in corso...';
+      headlineEl.textContent = 'TELECONSELVE · EDIZIONE STRAORDINARIA';
+      statusRightEl.textContent = 'DISCO LIBERATO';
+      this.endTgFrameEl.src = 'assets/existing/frames/teleconselve-pae.jpg';
+      this.endGoS2Btn.style.display = 'block';
+      this.endDeadActionsEl.style.display = 'none';
+      this.rewardBoxEl.style.display = 'flex';
+      this.rewardTitleEl.textContent = 'SBLOCCO IN CORSO...';
+      this.rewardBodyEl.textContent = 'Verifica completamento run con Cloudflare...';
+    } else {
+      headlineEl.textContent = 'TELECONSELVE · BOLLETTINO DI PROVINCIA';
+      statusRightEl.textContent = `CADUTO ATTO ${stats.actNumber}`;
+      this.endTgFrameEl.src = 'assets/existing/frames/telegiornale.jpg';
+      this.endGoS2Btn.style.display = 'none';
+      this.endDeadActionsEl.style.display = 'flex';
+      this.rewardBoxEl.style.display = 'none';
     }
+
     this.endLbStatusEl.textContent = 'Aggiornamento classifica...';
-    this.endLbListEl.innerHTML = '';
+    this.showEndStep(1, true);
   }
 
   public setEndScreenResult(
@@ -908,18 +1773,21 @@ export class GameHUD {
     getRewardUrlFn: (token: string, dl: boolean) => string,
     onRewardPlay: () => void
   ): void {
-    const modeTag = result.online ? '' : ' (modalità offline locale)';
+    this.endLastResult = result;
+    const modeTag = result.online ? '' : ' (offline locale)';
     if (result.saved && result.placement) {
-      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag}: #${result.placement} IN CONSELVE (${username})`;
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · SALVATO COME ${username}`;
     } else if (!isVictory) {
-      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} — Completa tutti e 3 gli Atti per entrare in classifica.`;
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Completa tutti e 3 gli Atti per entrare in classifica.`;
     } else if (devPreview || !fullRun) {
-      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} — Run DEV/parziale non registrata (solo run complete Atto 1 → 3).`;
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Run DEV/parziale (simulazione posizione, non salvata).`;
     } else {
       this.endLbStatusEl.textContent = `CLASSIFICA${modeTag}: ${result.error || 'Impossibile salvare punteggio'}`;
     }
 
-    this.renderLeaderboardRows(this.endLbListEl, result.entries, 5, username);
+    if (this.endActiveStep === 2) {
+      void this.playEndStep2();
+    }
 
     if (!isVictory) {
       this.rewardBoxEl.style.display = 'none';
@@ -927,22 +1795,22 @@ export class GameHUD {
     }
 
     this.rewardBoxEl.style.display = 'flex';
-    this.rewardTitleEl.textContent = `PREMIO VITTORIA // ${result.rewardTitle}`;
+    this.rewardTitleEl.textContent = result.rewardTitle || 'TRACCIA SEGRETA BONUS';
     if (result.rewardReady && result.rewardToken) {
       const streamUrl = getRewardUrlFn(result.rewardToken, false);
       const dlUrl = getRewardUrlFn(result.rewardToken, true);
       this.rewardBodyEl.innerHTML = `
         <audio id="reward-audio" class="reward-audio" controls preload="metadata" src="${streamUrl}"></audio>
-        <div class="reward-actions" style="margin-top:6px">
-          <a class="btn-primary" style="text-decoration:none;font-size:0.95rem;padding:8px 14px" href="${dlUrl}" download>SCARICA TRACCIA PREMIO</a>
-          <span style="font-size:10px;color:#9de8b8">Link privato attivo per 10 minuti.</span>
+        <div class="reward-actions" style="margin-top:5px">
+          <a class="end-dl-btn" href="${dlUrl}" download>↓ SCARICA MP3</a>
+          <span style="font-size:10px;color:#92b0c0">Link privato attivo 10 min.</span>
         </div>
       `;
       const audioEl = this.rewardBodyEl.querySelector<HTMLAudioElement>('#reward-audio');
       audioEl?.addEventListener('play', onRewardPlay);
     } else if (result.online && result.rewardReady && !fullRun) {
       this.rewardBodyEl.innerHTML = `
-        <div><b>Premio non sbloccato:</b> completa i 3 Atti di fila partendo dall'Atto 1, senza usare "ricomincia atto".</div>
+        <div><b>Premio non sbloccato:</b> completa i 3 Atti di fila partendo dall’Atto 1 senza ricominciare.</div>
       `;
     } else if (result.online && result.rewardReady) {
       this.rewardBodyEl.innerHTML = `
@@ -950,11 +1818,11 @@ export class GameHUD {
       `;
     } else if (result.online) {
       this.rewardBodyEl.innerHTML = `
-        <div><b>Accesso premio verificato!</b> Server Cloudflare connesso, ma la traccia MP3 non è ancora stata caricata su KV (<code>reward-track.mp3</code>).</div>
+        <div><b>Accesso premio verificato!</b> Server connesso, traccia MP3 non ancora caricata su KV (<code>reward-track.mp3</code>).</div>
       `;
     } else {
       this.rewardBodyEl.innerHTML = `
-        <div>Impossibile contattare il server Cloudflare per sbloccare il link della traccia premio. Controlla la connessione e riprova.</div>
+        <div>Impossibile contattare il server Cloudflare per sbloccare la traccia premio.</div>
       `;
     }
   }

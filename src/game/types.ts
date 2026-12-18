@@ -35,8 +35,13 @@ export interface LevelStats {
   litersPeed: number;
   autoveloxFried: number;
   autoveloxTotal: number;
+  totalAutoveloxFried: number;
   enemiesDown: number;
   enemiesTarget: number;
+  totalEnemiesDown: number;
+  secretRoomsFound: number;
+  secretRoomsTotal: number;
+  cleanRun: boolean;
   comunePeed: boolean;
   suvsPeed: number;
   slipsCaused: number;
