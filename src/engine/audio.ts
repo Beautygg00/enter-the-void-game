@@ -641,6 +641,91 @@ export class AudioEngine {
     });
   }
 
+  public playDoorToggle(opening: boolean): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    // Mechanical latch click
+    const latch = this.ctx.createOscillator();
+    latch.type = 'square';
+    latch.frequency.setValueAtTime(opening ? 320 : 210, now);
+    latch.frequency.exponentialRampToValueAtTime(opening ? 140 : 85, now + 0.055);
+    const lg = this.ctx.createGain();
+    lg.gain.setValueAtTime(0.22, now);
+    lg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    latch.connect(lg);
+    lg.connect(this.masterGain);
+    latch.start(now);
+    latch.stop(now + 0.065);
+
+    // Subtle hinge creak (open) or solid wooden/metal thud (close)
+    const body = this.ctx.createOscillator();
+    body.type = opening ? 'sawtooth' : 'triangle';
+    if (opening) {
+      body.frequency.setValueAtTime(195, now + 0.04);
+      body.frequency.exponentialRampToValueAtTime(275, now + 0.24);
+    } else {
+      body.frequency.setValueAtTime(115, now + 0.05);
+      body.frequency.exponentialRampToValueAtTime(42, now + 0.2);
+    }
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = opening ? 620 : 340;
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(opening ? 0.09 : 0.28, now + 0.04);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + (opening ? 0.26 : 0.22));
+    body.connect(filter);
+    filter.connect(bg);
+    bg.connect(this.masterGain);
+    body.start(now + 0.04);
+    body.stop(now + (opening ? 0.27 : 0.23));
+  }
+
+  public playShutterUnlock(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    // Heavy breaker switch clunk
+    const clunk = this.ctx.createOscillator();
+    clunk.type = 'square';
+    clunk.frequency.setValueAtTime(280, now);
+    clunk.frequency.exponentialRampToValueAtTime(70, now + 0.08);
+    const cg = this.ctx.createGain();
+    cg.gain.setValueAtTime(0.32, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    clunk.connect(cg);
+    cg.connect(this.masterGain);
+    clunk.start(now);
+    clunk.stop(now + 0.1);
+
+    // Motorized steel rolling shutter rumble + confirmation chime
+    const motor = this.ctx.createOscillator();
+    motor.type = 'sawtooth';
+    motor.frequency.setValueAtTime(68, now + 0.08);
+    motor.frequency.linearRampToValueAtTime(96, now + 0.72);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 260;
+    const mg = this.ctx.createGain();
+    mg.gain.setValueAtTime(0.24, now + 0.08);
+    mg.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+    motor.connect(filter);
+    filter.connect(mg);
+    mg.connect(this.masterGain);
+    motor.start(now + 0.08);
+    motor.stop(now + 0.82);
+
+    const chime = this.ctx.createOscillator();
+    chime.type = 'triangle';
+    chime.frequency.setValueAtTime(520, now + 0.12);
+    chime.frequency.setValueAtTime(780, now + 0.24);
+    const kg = this.ctx.createGain();
+    kg.gain.setValueAtTime(0.18, now + 0.12);
+    kg.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    chime.connect(kg);
+    kg.connect(this.masterGain);
+    chime.start(now + 0.12);
+    chime.stop(now + 0.52);
+  }
+
   public playBossShieldDown(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;

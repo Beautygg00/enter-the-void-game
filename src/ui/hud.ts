@@ -798,7 +798,7 @@ export class GameHUD {
 
     ctx.fillStyle = 'rgba(130, 160, 145, 0.25)';
     for (const c of world.colliders) {
-      if (c.maxY < 3) continue;
+      if (c.maxY < 3 || c.kind === 'secret') continue;
       const cx = (c.minX + c.maxX) * 0.5;
       const cz = (c.minZ + c.maxZ) * 0.5;
       const [px, py] = toRadar(cx, cz);
@@ -812,6 +812,7 @@ export class GameHUD {
     ctx.fillRect(sx - 3, sy - 3, 6, 6);
 
     for (const npc of world.npcs) {
+      if (npc.hiddenOnRadar) continue;
       const [nx, ny] = toRadar(npc.position.x, npc.position.z);
       ctx.fillStyle = npc.color;
       ctx.beginPath();

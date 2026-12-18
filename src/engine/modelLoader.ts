@@ -27,6 +27,9 @@ const ACT2_ONLY_KEYS = new Set([
   'prop-cctv',
   'prop-extinguisher',
   'prop-pallet-boxes',
+  'prop-laptop',
+  'cz',
+  'geremia',
 ]);
 const ACT3_ONLY_KEYS = new Set([
   'midori',
@@ -218,7 +221,11 @@ export class ModelRegistry {
     if (bonesByName.size > 0) {
       sceneClone.updateMatrixWorld(true);
       const captureBone = (name: string): SkinnedBoneEntry | undefined => {
-        const bone = bonesByName.get(name);
+        const bone =
+          bonesByName.get(name) ??
+          (name.startsWith('mixamorig') && !name.includes(':')
+            ? bonesByName.get(name.replace('mixamorig', 'mixamorig:'))
+            : undefined);
         if (!bone) return undefined;
         const parentWorldRestQuat = new THREE.Quaternion();
         if (bone.parent) {

@@ -24,10 +24,17 @@ export function makeSignTexture(
     ctx.strokeRect(2, 2, w - 4, h - 4);
     ctx.fillStyle = fg;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 17px monospace';
-    ctx.fillText(title, w / 2, 28);
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText(subtitle, w / 2, 48);
+    const maxW = w - 14;
+    if (!subtitle) {
+      ctx.font = 'bold 21px monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, w / 2, h / 2 + 1, maxW);
+    } else {
+      ctx.font = 'bold 17px monospace';
+      ctx.fillText(title, w / 2, 28, maxW);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(subtitle, w / 2, 48, maxW);
+    }
   });
 }
 

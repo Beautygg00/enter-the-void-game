@@ -27,6 +27,14 @@
     "file": "yanez.glb",
     "scale": 1.15
   },
+  "cz": {
+    "file": "cz.glb",
+    "scale": 1.16
+  },
+  "geremia": {
+    "file": "geremia.glb",
+    "scale": 1.06
+  },
   "sbirro": {
     "file": "sbirro.glb",
     "scale": 1.18
@@ -194,6 +202,10 @@
   "prop-pallet-boxes": {
     "file": "props/prop-pallet-boxes.glb",
     "scale": 1.0
+  },
+  "prop-laptop": {
+    "file": "props/prop-laptop.glb",
+    "scale": 0.105
   },
   "prop-hay-bale": {
     "file": "props/prop-hay-bale.glb",

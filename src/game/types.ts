@@ -65,6 +65,7 @@ export interface NPCEntity {
   mesh: THREE.Group;
   interactRadius: number;
   talked: boolean;
+  hiddenOnRadar?: boolean;
   onInteract: () => DialogueLine[];
   update?: (dt: number, elapsed: number) => void;
 }
@@ -198,6 +199,14 @@ export interface MasterTapePickup {
   collected: boolean;
 }
 
+export interface LevelInteractable {
+  id: string;
+  position: THREE.Vector3;
+  interactRadius: number;
+  getLabel: () => string | null;
+  onInteract: (playerPos: THREE.Vector3) => { sound?: 'door_open' | 'door_close' | 'shutter_unlock'; toast?: string } | void;
+}
+
 export interface GameLevel {
   actNumber: 1 | 2 | 3;
   title: string;
@@ -210,6 +219,8 @@ export interface GameLevel {
   colliders: ColliderBox[];
   npcs: NPCEntity[];
   npcRigs: Map<string, PS1HumanoidRig>;
+  interactables?: LevelInteractable[];
+  isEnemyBlockedFromPlayer?: (enemyPos: THREE.Vector3, playerPos: THREE.Vector3) => boolean;
   enemies: EnemyEntity[];
   enemyRigs: Map<string, PS1HumanoidRig>;
   pickups: PickupEntity[];
@@ -232,5 +243,5 @@ export interface GameLevel {
   spawnPickup: (kind: 'spritz' | 'ammo', pos: THREE.Vector3) => void;
   setBlackout?: (active: boolean) => void;
   spawnParonBoss?: (origin: THREE.Vector3) => EnemyEntity;
-  updateEffects: (dt: number, elapsed: number) => void;
+  updateEffects: (dt: number, elapsed: number, playerPos?: THREE.Vector3) => void;
 }

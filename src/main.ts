@@ -202,6 +202,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   player.drunk = 0.08;
   player.bladder = 0.28;
   player.ammo = 24;
+  player.magSize = 12;
   player.magAmmo = 12;
   player.activeWeapon = 'pistol';
   player.spritzBottles = 2;
@@ -216,7 +217,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   stats.autoveloxFried = 0;
   stats.autoveloxTotal = startAct === 1 ? 3 : startAct === 2 ? 1 : 0;
   stats.enemiesDown = 0;
-  stats.enemiesTarget = startAct === 1 ? 4 : startAct === 2 ? 4 : 0;
+  stats.enemiesTarget = startAct === 1 ? 4 : startAct === 2 ? 6 : 0;
   stats.comunePeed = false;
   stats.suvsPeed = 0;
   stats.slipsCaused = 0;
@@ -235,7 +236,7 @@ function resetActCounters(act: 1 | 2 | 3): void {
   stats.autoveloxFried = 0;
   stats.autoveloxTotal = act === 1 ? 3 : act === 2 ? 1 : 0;
   stats.enemiesDown = 0;
-  stats.enemiesTarget = act === 1 ? 4 : act === 2 ? 4 : 0;
+  stats.enemiesTarget = act === 1 ? 4 : act === 2 ? 6 : 0;
 }
 
 function startDialogue(lines?: DialogueLine[]): void {
@@ -305,6 +306,12 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
         selectWeapon('pistol');
         hud.pushToast('+36 COLPI BERETTA');
         audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
+      },
+      () => {
+        player.magSize = 16;
+        player.magAmmo = 16;
+        player.ammo += 18;
+        audio.playReload();
       }
     );
   } else {
@@ -991,6 +998,27 @@ function findNearestInteractable(): { label: string; run: () => void } | null {
           }
         },
       };
+    }
+  }
+
+  if (world.interactables) {
+    for (const it of world.interactables) {
+      const d = Math.hypot(it.position.x - playerPos.x, it.position.z - playerPos.z);
+      if (d < it.interactRadius && d < bestDist) {
+        const label = it.getLabel();
+        if (!label) continue;
+        bestDist = d;
+        best = {
+          label,
+          run: () => {
+            const res = it.onInteract(playerPos);
+            if (res?.sound === 'door_open') audio.playDoorToggle(true);
+            else if (res?.sound === 'door_close') audio.playDoorToggle(false);
+            else if (res?.sound === 'shutter_unlock') audio.playShutterUnlock();
+            if (res?.toast) hud.pushToast(res.toast);
+          },
+        };
+      }
     }
   }
 
@@ -1769,6 +1797,11 @@ function loop(nowMs: number): void {
           continue;
         }
 
+        const blockedBySecretDoor = Boolean(world.isEnemyBlockedFromPlayer?.(en.position, playerPos));
+        if (blockedBySecretDoor && (en.state === 'chase' || en.state === 'telegraph')) {
+          en.state = 'patrol';
+        }
+
         if (en.state === 'telegraph') {
           const toP = new THREE.Vector3(playerPos.x - en.position.x, 0, playerPos.z - en.position.z);
           if (toP.lengthSq() > 0.01) en.mesh.rotation.y = Math.atan2(toP.x, toP.z);
@@ -1809,7 +1842,7 @@ function loop(nowMs: number): void {
         const toPlayer = new THREE.Vector3(playerPos.x - en.position.x, 0, playerPos.z - en.position.z);
         const dist = toPlayer.length();
 
-        if (dist < 15 && en.state === 'patrol') {
+        if (dist < 15 && en.state === 'patrol' && !blockedBySecretDoor) {
           en.state = 'chase';
           en.attackCooldown = t + 1.2;
         }
@@ -1892,7 +1925,7 @@ function loop(nowMs: number): void {
       }
     }
 
-    world.updateEffects(dt, t);
+    world.updateEffects(dt, t, playerPos);
     viewModel.update(dt, t, moveSpeed, player.drunk);
 
     const near = !paused ? findNearestInteractable() : null;

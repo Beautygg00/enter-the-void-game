@@ -77,6 +77,13 @@ export interface ClipAnimData {
   currentClip: string | null;
   lastTime: number;
   faceUpDeath?: boolean;
+  sitPoseCaptured?: boolean;
+  sitBaseHeadQuat?: THREE.Quaternion;
+  sitHeadParentQuat?: THREE.Quaternion;
+  sitHeadParentQuatInv?: THREE.Quaternion;
+  sitBaseNeckQuat?: THREE.Quaternion;
+  sitNeckParentQuat?: THREE.Quaternion;
+  sitNeckParentQuatInv?: THREE.Quaternion;
 }
 
 export interface PS1HumanoidRig {
@@ -888,6 +895,7 @@ export type PS1AnimMode =
   | 'idle_cool'
   | 'idle_smoke'
   | 'seated_cards'
+  | 'seated_pc'
   | 'dj'
   | 'walk'
   | 'run'
@@ -1238,6 +1246,39 @@ function animateSkinnedHumanoid(
     return;
   }
 
+  if (mode === 'seated_pc') {
+    // Seated at a desk swivel chair: hands resting still on the desk, subtle head motion only
+    const focus = Math.sin(t * 0.7);
+    const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.55, 0.55);
+    bones.lookYaw += (targetYaw - bones.lookYaw) * 0.08;
+
+    setHipsOffsetY(bones, -0.35);
+    poseBoneCharSpace(bones.hips, 0.05, 0, 0);
+    poseBoneCharSpace(bones.spine, 0.11, 0, 0);
+    poseBoneCharSpace(bones.chest, 0.12, 0, 0);
+    poseBoneCharSpace(bones.neck, -0.02, bones.lookYaw * 0.25, 0);
+    poseBoneCharSpace(
+      bones.head,
+      0.16 + Math.sin(t * 0.45) * 0.025,
+      bones.lookYaw * 0.6 + Math.sin(t * 0.65) * 0.05,
+      focus * 0.02
+    );
+
+    // Hands resting still on the desk
+    const armZ = bones.armsAlreadyRelaxed ? 0.0 : -0.22;
+    poseBoneCharSpace(bones.upperArmL, -0.68, -0.14, armZ - 0.06);
+    poseBoneCharSpace(bones.forearmL, -0.82, -0.24, -0.05);
+    poseBoneCharSpace(bones.upperArmR, -0.64, -0.16, -armZ + 0.08);
+    poseBoneCharSpace(bones.forearmR, -0.86, -0.08, 0.05);
+
+    // Seated legs tucked cleanly under the desk
+    poseBoneCharSpace(bones.thighL, -1.44, 0.07, -0.04);
+    poseBoneCharSpace(bones.shinL, 1.44, 0, 0);
+    poseBoneCharSpace(bones.thighR, -1.44, -0.07, 0.04);
+    poseBoneCharSpace(bones.shinR, 1.44, 0, 0);
+    return;
+  }
+
   // Idle: natural relaxed stance out of A-pose, subtle breathing, sway & head-look toward player
   const breath = Math.sin(t * 2.1);
   const sway = Math.sin(t * 1.05);
@@ -1304,6 +1345,7 @@ export function animatePS1Humanoid(
     else if (mode === 'attack') targetClip = 'punch';
     else if (mode === 'run') targetClip = 'run';
     else if (mode === 'walk') targetClip = 'walk';
+    else if (mode === 'seated_pc') targetClip = 'sitpc';
     else targetClip = 'idle'; // idle, aim_hold, telegraph
 
     if (mode === 'slipped') {
@@ -1311,7 +1353,9 @@ export function animatePS1Humanoid(
       rig.group.position.y = 0.26;
     } else {
       rig.group.rotation.x = 0;
-      rig.group.position.y = 0;
+      if (mode !== 'seated_pc') {
+        rig.group.position.y = 0;
+      }
     }
 
     if (!actions.has(targetClip)) {
@@ -1330,11 +1374,76 @@ export function animatePS1Humanoid(
         }
         next.play();
         if (prev && prev !== next) {
-          const fade = targetClip === 'death' || targetClip === 'hit' || targetClip === 'shoot' ? 0.1 : 0.18;
-          prev.crossFadeTo(next, fade, false);
+          if (targetClip === 'sitpc') {
+            prev.stop();
+          } else {
+            const fade = targetClip === 'death' || targetClip === 'hit' || targetClip === 'shoot' ? 0.1 : 0.18;
+            prev.crossFadeTo(next, fade, false);
+          }
         }
         rig.clipAnim.currentClip = targetClip;
       }
+    }
+
+    if (mode === 'seated_pc' && targetClip === 'sitpc') {
+      // Capture frame-0 SitPC pose once so arms/hands stay 100% still on the desk,
+      // then apply non-accumulating character-space rotation ONLY to neck & head!
+      const ca = rig.clipAnim;
+      if (!ca.sitPoseCaptured) {
+        const sitAction = actions.get('sitpc');
+        if (sitAction) {
+          sitAction.paused = false;
+          sitAction.time = 0;
+          mixer.update(0.0001);
+          sitAction.paused = true;
+        }
+        rig.group.updateMatrixWorld(true);
+        const rootQuatInv = new THREE.Quaternion();
+        rig.group.getWorldQuaternion(rootQuatInv).invert();
+        if (rig.bones?.neck) {
+          const pQ = new THREE.Quaternion();
+          if (rig.bones.neck.bone.parent) {
+            rig.bones.neck.bone.parent.getWorldQuaternion(pQ);
+            pQ.premultiply(rootQuatInv);
+          }
+          ca.sitBaseNeckQuat = rig.bones.neck.bone.quaternion.clone();
+          ca.sitNeckParentQuat = pQ;
+          ca.sitNeckParentQuatInv = pQ.clone().invert();
+        }
+        if (rig.bones?.head) {
+          const pQ = new THREE.Quaternion();
+          if (rig.bones.head.bone.parent) {
+            rig.bones.head.bone.parent.getWorldQuaternion(pQ);
+            pQ.premultiply(rootQuatInv);
+          }
+          ca.sitBaseHeadQuat = rig.bones.head.bone.quaternion.clone();
+          ca.sitHeadParentQuat = pQ;
+          ca.sitHeadParentQuatInv = pQ.clone().invert();
+        }
+        ca.sitPoseCaptured = true;
+      }
+
+      if (rig.bones) {
+        const targetYaw = THREE.MathUtils.clamp(lookTargetYaw ?? 0, -0.95, 0.95);
+        rig.bones.lookYaw += (targetYaw - rig.bones.lookYaw) * 0.1;
+        const headYaw = rig.bones.lookYaw + Math.sin(t * 0.65) * 0.035;
+        const headPitch = Math.sin(t * 0.45) * 0.02;
+        const headRoll = Math.sin(t * 0.35) * 0.015;
+
+        if (rig.bones.neck && ca.sitBaseNeckQuat && ca.sitNeckParentQuat && ca.sitNeckParentQuatInv) {
+          _tmpEuler.set(headPitch * 0.35, headYaw * 0.35, 0, 'YXZ');
+          _tmpQuatChar.setFromEuler(_tmpEuler);
+          _tmpQuatParent.copy(ca.sitNeckParentQuatInv).multiply(_tmpQuatChar).multiply(ca.sitNeckParentQuat);
+          rig.bones.neck.bone.quaternion.copy(_tmpQuatParent).multiply(ca.sitBaseNeckQuat);
+        }
+        if (rig.bones.head && ca.sitBaseHeadQuat && ca.sitHeadParentQuat && ca.sitHeadParentQuatInv) {
+          _tmpEuler.set(headPitch * 0.65, headYaw * 0.65, headRoll, 'YXZ');
+          _tmpQuatChar.setFromEuler(_tmpEuler);
+          _tmpQuatParent.copy(ca.sitHeadParentQuatInv).multiply(_tmpQuatChar).multiply(ca.sitHeadParentQuat);
+          rig.bones.head.bone.quaternion.copy(_tmpQuatParent).multiply(ca.sitBaseHeadQuat);
+        }
+      }
+      return;
     }
 
     mixer.update(dt);
