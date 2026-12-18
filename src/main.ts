@@ -425,7 +425,17 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
       getRewardUrl,
       () => audio.stopMusic()
     );
-    hud.renderBootLeaderboard(res.entries, res.online, currentUsername);
+    const playerEntry =
+      res.saved && typeof res.placement === 'number'
+        ? {
+            rank: res.placement,
+            username: currentUsername,
+            score: breakdown.totalScore,
+            timeSeconds: stats.timeSeconds,
+            rankBadge,
+          }
+        : null;
+    hud.renderBootLeaderboard(res.entries, res.online, currentUsername, playerEntry);
   });
 }
 
@@ -1350,7 +1360,7 @@ hud.onDevTestFinale(() => {
   currentUsername = validName;
   saveUsername(validName);
   resetRunState(3);
-  player.score = 17400;
+  player.score = 21900;
   stats.timeSeconds = 265;
   stats.totalAutoveloxFried = 4;
   stats.totalEnemiesDown = 19;
@@ -1369,9 +1379,12 @@ hud.onDevTestFinale(() => {
 });
 
 // Boot initialization: saved username, progression, leaderboard, and deduplicated asset preload
-hud.setUsernameInput(getSavedUsername());
+const savedUserAtBoot = getSavedUsername();
+hud.setUsernameInput(savedUserAtBoot);
 hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
-void fetchLeaderboard().then((res) => hud.renderBootLeaderboard(res.entries, res.online, getSavedUsername()));
+void fetchLeaderboard(savedUserAtBoot).then((res) =>
+  hud.renderBootLeaderboard(res.entries, res.online, savedUserAtBoot, res.playerEntry)
+);
 
 void (async () => {
   await models.init((loaded, total) => hud.setBootProgress(loaded, total));

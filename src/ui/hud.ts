@@ -35,14 +35,14 @@ interface EndRankTier {
   color: string;
 }
 
-const MAX_RANK_SCALE = 25000;
+const MAX_RANK_SCALE = 30000;
 const END_RANK_TIERS: EndRankTier[] = [
   { min: 0, short: 'ABOCIA', name: 'ABOCIA', color: '#9e9e96' },
-  { min: 8000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
-  { min: 12000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
-  { min: 16000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
-  { min: 20000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
-  { min: 25000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
+  { min: 10000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
+  { min: 15000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
+  { min: 20000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
+  { min: 25000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
+  { min: 30000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
 ];
 
 export function computeEndScoreBreakdown(
@@ -425,7 +425,7 @@ export class GameHUD {
             <div class="end-rank-zone" id="end-rank-zone">
               <div class="end-tuner-head">
                 <span>SINTONIA RANGO</span>
-                <span id="end-tuner-readout" style="color:#f0f0e8;font-weight:700">0 / 25.000</span>
+                <span id="end-tuner-readout" style="color:#f0f0e8;font-weight:700">0 / 30.000</span>
               </div>
               <canvas class="end-tuner-canvas" id="end-tuner-canvas"></canvas>
               <div class="end-verdict-wrap">
@@ -790,31 +790,65 @@ export class GameHUD {
     });
   }
 
-  private renderLeaderboardRows(targetEl: HTMLElement, entries: LeaderboardEntry[], limit: number, highlightName?: string): void {
+  private renderLeaderboardRows(
+    targetEl: HTMLElement,
+    entries: LeaderboardEntry[],
+    limit: number,
+    highlightName?: string,
+    playerEntry?: LeaderboardEntry | null
+  ): void {
     if (entries.length === 0) {
       targetEl.innerHTML = '<div class="lb-empty">Nessuna run registrata.<br/>Completa Atto 1 → 3 per primo!</div>';
       return;
     }
     const normHighlight = highlightName?.trim().toLowerCase();
-    targetEl.innerHTML = entries
-      .slice(0, limit)
-      .map((entry, idx) => {
-        const isMe = Boolean(normHighlight && entry.username.trim().toLowerCase() === normHighlight);
-        const cls = ['lb-row', idx === 0 ? 'top1' : '', isMe ? 'me' : ''].filter(Boolean).join(' ');
-        return `<div class="${cls}">
-          <span class="lb-pos">#${idx + 1}</span>
-          <span class="lb-name" title="${escapeHtml(entry.rankBadge)}">${escapeHtml(entry.username)}</span>
-          <span class="lb-score">${entry.score}</span>
-          <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
-        </div>`;
-      })
+    const topSlice = entries.slice(0, limit);
+    let foundInTop = false;
+
+    const buildRow = (entry: LeaderboardEntry, pos: number, extraCls = ''): string => {
+      const isMe = Boolean(normHighlight && entry.username.trim().toLowerCase() === normHighlight);
+      if (isMe && pos <= limit) foundInTop = true;
+      const tier = getRankTierForScore(entry.score);
+      const cls = ['lb-row', pos === 1 ? 'top1' : '', isMe ? 'me' : '', extraCls].filter(Boolean).join(' ');
+      return `<div class="${cls}">
+        <span class="lb-pos">#${pos}</span>
+        <span class="lb-name" title="${escapeHtml(tier.name)}">${escapeHtml(entry.username)}</span>
+        <span class="lb-rank-tag" style="color:${tier.color}">${tier.short}</span>
+        <span class="lb-score">${fmtPts(entry.score)}</span>
+        <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
+      </div>`;
+    };
+
+    let html = topSlice
+      .map((entry, idx) => buildRow(entry, typeof entry.rank === 'number' ? entry.rank : idx + 1))
       .join('');
+
+    // If the player's best run sits outside Top 10, pin their real position underneath!
+    if (!foundInTop && playerEntry && typeof playerEntry.rank === 'number' && playerEntry.rank > limit) {
+      html += `<div class="lb-pinned-sep">··· TUA POSIZIONE ···</div>`;
+      html += buildRow(playerEntry, playerEntry.rank, 'me pinned');
+    } else if (!foundInTop && normHighlight) {
+      const deeperIdx = entries.findIndex((e) => e.username.trim().toLowerCase() === normHighlight);
+      if (deeperIdx >= limit) {
+        const entry = entries[deeperIdx];
+        const pos = typeof entry.rank === 'number' ? entry.rank : deeperIdx + 1;
+        html += `<div class="lb-pinned-sep">··· TUA POSIZIONE ···</div>`;
+        html += buildRow(entry, pos, 'me pinned');
+      }
+    }
+
+    targetEl.innerHTML = html;
   }
 
-  public renderBootLeaderboard(entries: LeaderboardEntry[], online: boolean, highlightName?: string): void {
+  public renderBootLeaderboard(
+    entries: LeaderboardEntry[],
+    online: boolean,
+    highlightName?: string,
+    playerEntry?: LeaderboardEntry | null
+  ): void {
     this.lbBadgeEl.textContent = online ? 'ONLINE' : 'LOCALE';
     this.lbBadgeEl.classList.toggle('offline', !online);
-    this.renderLeaderboardRows(this.lbListEl, entries, 10, highlightName);
+    this.renderLeaderboardRows(this.lbListEl, entries, 10, highlightName, playerEntry);
   }
 
   public showWebGLError(message: string | null): void {
@@ -1194,11 +1228,11 @@ export class GameHUD {
     const axisY = Math.round(cssH * 0.44);
     const toX = (pts: number): number => padX + Math.min(1, Math.max(0, pts / MAX_RANK_SCALE)) * trackW;
 
-    for (let p = 0; p <= MAX_RANK_SCALE; p += 500) {
+    for (let p = 0; p <= MAX_RANK_SCALE; p += 1000) {
       const x = Math.round(toX(p)) + 0.5;
       const isMajor = END_RANK_TIERS.some((r) => r.min === p);
-      const h = isMajor ? 13 : p % 2500 === 0 ? 8 : 4;
-      ctx.strokeStyle = p <= scoreVal ? (p >= 25000 ? '#a8d0e6' : '#f0f0e8') : '#383838';
+      const h = isMajor ? 13 : p % 5000 === 0 ? 8 : 4;
+      ctx.strokeStyle = p <= scoreVal ? (p >= MAX_RANK_SCALE ? '#a8d0e6' : '#f0f0e8') : '#383838';
       ctx.lineWidth = isMajor ? 1.5 : 1;
       ctx.beginPath();
       ctx.moveTo(x, axisY - h);
@@ -1215,7 +1249,7 @@ export class GameHUD {
 
     const needleX = toX(scoreVal);
     const curRank = getRankTierForScore(scoreVal);
-    ctx.strokeStyle = scoreVal >= 25000 ? '#a8d0e6' : '#f0f0e8';
+    ctx.strokeStyle = scoreVal >= MAX_RANK_SCALE ? '#a8d0e6' : '#f0f0e8';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(padX, axisY + 0.5);
@@ -1253,7 +1287,7 @@ export class GameHUD {
       });
     }
 
-    const nColor = locked && scoreVal >= 25000 ? '#a8d0e6' : '#d61f2c';
+    const nColor = locked && scoreVal >= MAX_RANK_SCALE ? '#a8d0e6' : '#d61f2c';
     ctx.strokeStyle = nColor;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1336,7 +1370,7 @@ export class GameHUD {
     vTitle.style.color = '#555555';
     vSub.textContent = 'CLICCA O PREMI SPAZIO PER SALTARE';
     vSub.style.color = '#777770';
-    readout.textContent = '0 / 25.000';
+    readout.textContent = '0 / 30.000';
     requestAnimationFrame(() => this.drawEndTuner(0, false));
 
     let running = 0;
@@ -1394,7 +1428,7 @@ export class GameHUD {
 
     if (reason === 'dead') {
       this.drawEndTuner(breakdown.totalScore, true);
-      readout.textContent = `${fmtPts(breakdown.totalScore)} / 25.000`;
+      readout.textContent = `${fmtPts(breakdown.totalScore)} / 30.000`;
       vTitle.textContent = 'CADUTO IN PADANIA';
       vTitle.style.color = '#d61f2c';
       vSub.textContent = `CADUTO ALL’ATTO ${stats.actNumber} · LASCIATO AGLI SCIACALLI`;
@@ -1443,7 +1477,7 @@ export class GameHUD {
         const trackW = (this.endTunerCanvas.clientWidth || 500) - 24;
         this.endNeedleTrail.push(12 + Math.min(1, cur / MAX_RANK_SCALE) * trackW);
         if (this.endNeedleTrail.length > 7) this.endNeedleTrail.shift();
-        readout.textContent = `${fmtPts(Math.min(breakdown.totalScore, cur))} / 25.000`;
+        readout.textContent = `${fmtPts(Math.min(breakdown.totalScore, cur))} / 30.000`;
         this.drawEndTuner(cur, false);
         if (u < 1) requestAnimationFrame(step);
         else res();
@@ -1454,7 +1488,7 @@ export class GameHUD {
 
     // 7. LOCK + XEROX FLASH
     this.drawEndTuner(breakdown.totalScore, true);
-    readout.textContent = `${fmtPts(breakdown.totalScore)} / 25.000`;
+    readout.textContent = `${fmtPts(breakdown.totalScore)} / 30.000`;
     vTitle.textContent = finalRank.name;
     vTitle.style.color = finalRank.color;
     if (finalRank.index === END_RANK_TIERS.length - 1) {
@@ -1496,7 +1530,7 @@ export class GameHUD {
       rank: typeof e.rank === 'number' ? e.rank : idx + 1,
       username: e.username,
       score: Math.round(e.score),
-      rankBadge: e.rankBadge || 'ABOCIA',
+      rankBadge: getRankTierForScore(Math.round(e.score)).short,
       isMe: false,
     }));
 
@@ -1546,7 +1580,7 @@ export class GameHUD {
       rank: typeof e.rank === 'number' ? e.rank : i + 1,
       username: e.username,
       score: Math.round(e.score),
-      rankBadge: e.rankBadge || 'ABOCIA',
+      rankBadge: getRankTierForScore(Math.round(e.score)).short,
       isMe:
         e.username.toLowerCase() === myName.toLowerCase() &&
         Math.abs(Math.round(e.score) - myScore) <= 1,

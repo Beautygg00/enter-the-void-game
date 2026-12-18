@@ -167,20 +167,32 @@ function saveLocalFallbackRun(payload: SubmitRunPayload): { entries: Leaderboard
   return { entries: trimmed, placement: placement > 0 ? placement : 1 };
 }
 
-export async function fetchLeaderboard(): Promise<{ entries: LeaderboardEntry[]; online: boolean }> {
+export async function fetchLeaderboard(
+  username?: string
+): Promise<{ entries: LeaderboardEntry[]; online: boolean; playerEntry: LeaderboardEntry | null }> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 5000);
+  const cleanUser = username ? sanitizeUsername(username) : '';
+  const query = cleanUser ? `?username=${encodeURIComponent(cleanUser)}` : '';
   try {
-    const res = await fetch(`${API_BASE}/api/leaderboard`, {
+    const res = await fetch(`${API_BASE}/api/leaderboard${query}`, {
       signal: ctrl.signal,
       cache: 'no-store',
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as { entries?: LeaderboardEntry[] };
+    const data = (await res.json()) as {
+      entries?: LeaderboardEntry[];
+      playerEntry?: LeaderboardEntry | null;
+    };
     const entries = Array.isArray(data.entries) ? data.entries : [];
-    return { entries, online: true };
+    const playerEntry = data.playerEntry && typeof data.playerEntry === 'object' ? data.playerEntry : null;
+    return { entries, online: true, playerEntry };
   } catch {
-    return { entries: readLocalLeaderboard(), online: false };
+    const local = readLocalLeaderboard().map((e, i) => ({ ...e, rank: i + 1 }));
+    const playerEntry = cleanUser
+      ? (local.find((e) => e.username.trim().toLowerCase() === cleanUser.toLowerCase()) ?? null)
+      : null;
+    return { entries: local, online: false, playerEntry };
   } finally {
     window.clearTimeout(timer);
   }

@@ -161,6 +161,33 @@ async function fetchLeaderboardWindow(env, placement, beforeCount = 4, afterCoun
   return (res.results || []).map((row, idx) => ({ ...row, rank: offset + idx + 1 }));
 }
 
+async function fetchPlayerBestEntry(env, username) {
+  const clean = sanitizeUsername(username);
+  if (!clean) return null;
+  const best = await env.DB.prepare(
+    `SELECT id, username, score, time_seconds AS timeSeconds, rank_badge AS rankBadge,
+            spritz_drunk AS spritzDrunk, liters_peed AS litersPeed, created_at AS createdAt
+     FROM leaderboard_scores
+     WHERE LOWER(username) = LOWER(?)
+     ORDER BY score DESC, time_seconds ASC, id ASC
+     LIMIT 1`
+  )
+    .bind(clean)
+    .first();
+  if (!best) return null;
+  const rankRow = await env.DB.prepare(
+    `SELECT COUNT(*) + 1 AS placement
+     FROM leaderboard_scores
+     WHERE score > ?
+        OR (score = ? AND time_seconds < ?)
+        OR (score = ? AND time_seconds = ? AND id < ?)`
+  )
+    .bind(best.score, best.score, best.timeSeconds, best.score, best.timeSeconds, best.id)
+    .first();
+  const rank = typeof rankRow?.placement === 'number' ? rankRow.placement : 1;
+  return { ...best, rank };
+}
+
 async function checkRateLimit(env, ip) {
   const key = `rl:${ip}`;
   const raw = await env.REWARD_KV.get(key);
@@ -195,7 +222,16 @@ export default {
     if (request.method === 'GET' && path === '/api/leaderboard') {
       try {
         const entries = await fetchTopLeaderboard(env, 20);
-        return jsonResponse(request, { entries });
+        const queryUser = url.searchParams.get('username') || '';
+        let playerEntry = null;
+        if (queryUser) {
+          try {
+            playerEntry = await fetchPlayerBestEntry(env, queryUser);
+          } catch {
+            playerEntry = null;
+          }
+        }
+        return jsonResponse(request, { entries, playerEntry });
       } catch (err) {
         return jsonResponse(request, { error: 'Leaderboard unavailable', detail: String(err) }, 500);
       }
