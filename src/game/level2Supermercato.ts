@@ -1358,12 +1358,26 @@ export function buildLevel2Supermercato(
     leg.position.set(lx, (deskTopY - 0.06) * 0.5, lz);
     deskGroup.add(leg);
   }
-  // Laptop parented inside workstation group so it stays aligned with Geremia's resting hands
+  // Laptop parented inside workstation group so it stays aligned with Beautygg7's resting hands
   const laptopMount = new THREE.Group();
   laptopMount.position.set(0, deskTopY + 0.008, 0.14);
   deskGroup.add(laptopMount);
   models.tryGetModel('prop-laptop').then((custom) => {
-    if (custom) laptopMount.add(custom);
+    if (custom) {
+      laptopMount.add(custom);
+      // Meta detail: render the game's actual opening/boot screen glowing on Beautygg7's laptop LCD!
+      const monitorNode = custom.getObjectByName('monitor');
+      if (monitorNode) {
+        const openingTex = loadPS1Texture('assets/textures/laptop-opening-screen.jpg', 1, 1);
+        const lcdPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.14, 2.5),
+          createPS1Material({ map: openingTex, color: 0xffffff, unlit: true })
+        );
+        lcdPlane.position.set(0, 0.0355, 1.561);
+        lcdPlane.rotation.x = Math.PI / 2;
+        monitorNode.add(lcdPlane);
+      }
+    }
   });
 
   // Subtle cool glow from the laptop screen (kept gentle so it doesn't blow out Geremia's face)
@@ -1390,6 +1404,40 @@ export function buildLevel2Supermercato(
   dLampHead.position.set(-0.56, deskTopY + 0.36, -0.12);
   dLampHead.rotation.z = -0.65;
   deskGroup.add(pad, mouse, mug, dLampBase, dLampArm, dLampHead);
+
+  // Beautygg7's real framed collage photo standing on his desk, angled toward him in the chair!
+  const photoFrameGroup = new THREE.Group();
+  photoFrameGroup.position.set(0.62, deskTopY, -0.18);
+  photoFrameGroup.rotation.y = -0.56;
+  const frameBlackMat = createPS1Material({ color: 0x111216 });
+  const frameTilt = new THREE.Group();
+  frameTilt.rotation.x = -0.18;
+  const fW = 0.19;
+  const fH = 0.26;
+  const fRim = 0.013;
+  const frameBack = new THREE.Mesh(new THREE.BoxGeometry(fW + fRim * 2, fH + fRim * 2, 0.012), frameBlackMat);
+  frameBack.position.set(0, (fH + fRim * 2) * 0.5, 0);
+  const frameTopBar = new THREE.Mesh(new THREE.BoxGeometry(fW + fRim * 2, fRim, 0.018), frameBlackMat);
+  frameTopBar.position.set(0, fH + fRim * 1.5, 0.004);
+  const frameBotBar = new THREE.Mesh(new THREE.BoxGeometry(fW + fRim * 2, fRim, 0.018), frameBlackMat);
+  frameBotBar.position.set(0, fRim * 0.5, 0.004);
+  const frameLeftBar = new THREE.Mesh(new THREE.BoxGeometry(fRim, fH, 0.018), frameBlackMat);
+  frameLeftBar.position.set(-(fW + fRim) * 0.5, fH * 0.5 + fRim, 0.004);
+  const frameRightBar = frameLeftBar.clone();
+  frameRightBar.position.x = (fW + fRim) * 0.5;
+  const beautyggPhotoTex = loadPS1Texture('assets/textures/beautygg-frame-photo.jpg', 1, 1);
+  const photoPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(fW, fH),
+    createPS1Material({ map: beautyggPhotoTex, color: 0xf6f6f6 })
+  );
+  photoPlane.position.set(0, fH * 0.5 + fRim, 0.008);
+  frameTilt.add(frameBack, frameTopBar, frameBotBar, frameLeftBar, frameRightBar, photoPlane);
+  // Back easel kickstand resting on desk
+  const frameStand = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.19, 0.007), frameBlackMat);
+  frameStand.position.set(0, 0.09, -0.06);
+  frameStand.rotation.x = 0.32;
+  photoFrameGroup.add(frameTilt, frameStand);
+  deskGroup.add(photoFrameGroup);
 
   // Black swivel studio chair with compact lower backrest so No Label's back tee print stays fully visible!
   const chairLeather = createPS1Material({ color: 0x1b1d22 });
@@ -1665,8 +1713,13 @@ export function buildLevel2Supermercato(
       pantsColor: 0x253042,
       hairColor: 0x221710,
       hairStyle: 'messy',
-      sunglasses: true,
+      sunglasses: false,
     });
+  czRig.group.traverse((obj) => {
+    if (obj.name.startsWith('CZGlasses') || obj.name === 'Glasses') {
+      obj.visible = false;
+    }
+  });
   const czX = 22.85;
   const czZ = -9.45;
   czRig.group.position.set(czX, 0, czZ);
