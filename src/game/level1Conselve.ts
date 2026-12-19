@@ -2221,7 +2221,7 @@ export function buildLevel1Conselve(
     talked: false,
     hiddenOnRadar: true,
     onInteract: (): DialogueLine[] => [
-      { speaker: 'CZ', color: '#f0b84a', text: 'Sjuen?' },
+      { speaker: 'CZ', color: '#f0b84a', text: 'Juen?' },
       { speaker: 'CZ', color: '#f0b84a', text: 'No solo fumo zi.' },
       { speaker: 'CZ', color: '#f0b84a', text: 'Portami due Campari e ti do un tocco.' },
       { speaker: 'CZ', color: '#f0b84a', text: 'Top shit bro, me l’ha data il bimbo.' },
@@ -2544,7 +2544,7 @@ export function buildLevel1Conselve(
   sctx.font = 'bold 46px monospace';
   sctx.textAlign = 'left';
   sctx.textBaseline = 'middle';
-  sctx.fillText('sjuen?', 24, 65);
+  sctx.fillText('Juen?', 24, 65);
   // Bold right arrow pointing RIGHT (→)
   sctx.fillStyle = '#8b1e1e';
   sctx.beginPath();

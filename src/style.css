@@ -967,7 +967,9 @@ body,
 .end-panel {
   width: min(580px, 96vw);
   max-height: 96dvh;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   border: 2px solid #f0f0e8;
   background: #000000;
   color: #f0f0e8;
@@ -1390,7 +1392,51 @@ body,
   }
   .end-footer {
     padding: 4px 12px 10px 12px;
+    position: sticky;
+    bottom: 0;
+    background: #000000;
+    z-index: 6;
   }
+}
+
+@media (max-height: 500px) {
+  .tg-frame {
+    max-height: 17dvh;
+  }
+  .end-tally-section {
+    padding: 4px 12px 1px 12px;
+  }
+  .end-tally-row {
+    font-size: 10.5px;
+    padding: 1.5px 0;
+  }
+  .end-total-val {
+    font-size: 1.15rem;
+  }
+  .end-rank-zone {
+    margin: 2px 12px 4px 12px;
+    padding: 4px 0;
+  }
+  .end-tuner-canvas {
+    height: 36px;
+  }
+  .rank-badge {
+    font-size: 1.25rem;
+  }
+  .end-verdict-sub {
+    display: none;
+  }
+  .end-footer {
+    padding: 4px 12px 6px 12px;
+    border-top: 1px solid #222222;
+  }
+  .end-btn-solid {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px), (max-height: 700px) {
   .end-btn-solid {
     padding: 7px 12px;
     font-size: 14.5px;

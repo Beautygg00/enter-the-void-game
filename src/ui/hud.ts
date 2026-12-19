@@ -35,14 +35,14 @@ interface EndRankTier {
   color: string;
 }
 
-const MAX_RANK_SCALE = 30000;
+const MAX_RANK_SCALE = 50000;
 const END_RANK_TIERS: EndRankTier[] = [
   { min: 0, short: 'ABOCIA', name: 'ABOCIA', color: '#9e9e96' },
-  { min: 10000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
-  { min: 15000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
-  { min: 20000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
-  { min: 25000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
-  { min: 30000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
+  { min: 15000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
+  { min: 25000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
+  { min: 35000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
+  { min: 42000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
+  { min: 50000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
 ];
 
 export function computeEndScoreBreakdown(
@@ -425,7 +425,7 @@ export class GameHUD {
             <div class="end-rank-zone" id="end-rank-zone">
               <div class="end-tuner-head">
                 <span>SINTONIA RANGO</span>
-                <span id="end-tuner-readout" style="color:#f0f0e8;font-weight:700">0 / 30.000</span>
+                <span id="end-tuner-readout" style="color:#f0f0e8;font-weight:700">0 / 50.000</span>
               </div>
               <canvas class="end-tuner-canvas" id="end-tuner-canvas"></canvas>
               <div class="end-verdict-wrap">
@@ -1228,7 +1228,7 @@ export class GameHUD {
     const axisY = Math.round(cssH * 0.44);
     const toX = (pts: number): number => padX + Math.min(1, Math.max(0, pts / MAX_RANK_SCALE)) * trackW;
 
-    for (let p = 0; p <= MAX_RANK_SCALE; p += 1000) {
+    for (let p = 0; p <= MAX_RANK_SCALE; p += 2500) {
       const x = Math.round(toX(p)) + 0.5;
       const isMajor = END_RANK_TIERS.some((r) => r.min === p);
       const h = isMajor ? 13 : p % 5000 === 0 ? 8 : 4;
@@ -1370,7 +1370,7 @@ export class GameHUD {
     vTitle.style.color = '#555555';
     vSub.textContent = 'CLICCA O PREMI SPAZIO PER SALTARE';
     vSub.style.color = '#777770';
-    readout.textContent = '0 / 30.000';
+    readout.textContent = `0 / ${fmtPts(MAX_RANK_SCALE)}`;
     requestAnimationFrame(() => this.drawEndTuner(0, false));
 
     let running = 0;
@@ -1428,7 +1428,7 @@ export class GameHUD {
 
     if (reason === 'dead') {
       this.drawEndTuner(breakdown.totalScore, true);
-      readout.textContent = `${fmtPts(breakdown.totalScore)} / 30.000`;
+      readout.textContent = `${fmtPts(breakdown.totalScore)} / ${fmtPts(MAX_RANK_SCALE)}`;
       vTitle.textContent = 'CADUTO IN PADANIA';
       vTitle.style.color = '#d61f2c';
       vSub.textContent = `CADUTO ALL’ATTO ${stats.actNumber} · LASCIATO AGLI SCIACALLI`;
@@ -1477,7 +1477,7 @@ export class GameHUD {
         const trackW = (this.endTunerCanvas.clientWidth || 500) - 24;
         this.endNeedleTrail.push(12 + Math.min(1, cur / MAX_RANK_SCALE) * trackW);
         if (this.endNeedleTrail.length > 7) this.endNeedleTrail.shift();
-        readout.textContent = `${fmtPts(Math.min(breakdown.totalScore, cur))} / 30.000`;
+        readout.textContent = `${fmtPts(Math.min(breakdown.totalScore, cur))} / ${fmtPts(MAX_RANK_SCALE)}`;
         this.drawEndTuner(cur, false);
         if (u < 1) requestAnimationFrame(step);
         else res();
