@@ -28,8 +28,6 @@ const ACT2_ONLY_KEYS = new Set([
   'prop-extinguisher',
   'prop-pallet-boxes',
   'prop-laptop',
-  'cz',
-  'geremia',
 ]);
 const ACT3_ONLY_KEYS = new Set([
   'midori',

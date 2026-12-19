@@ -71,6 +71,7 @@ export interface NPCEntity {
   interactRadius: number;
   talked: boolean;
   hiddenOnRadar?: boolean;
+  interactLabel?: string;
   onInteract: () => DialogueLine[];
   update?: (dt: number, elapsed: number) => void;
 }
@@ -225,6 +226,7 @@ export interface GameLevel {
   npcs: NPCEntity[];
   npcRigs: Map<string, PS1HumanoidRig>;
   interactables?: LevelInteractable[];
+  getFloorHeight?: (x: number, z: number) => number;
   isEnemyBlockedFromPlayer?: (enemyPos: THREE.Vector3, playerPos: THREE.Vector3) => boolean;
   enemies: EnemyEntity[];
   enemyRigs: Map<string, PS1HumanoidRig>;

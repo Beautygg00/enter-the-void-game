@@ -187,7 +187,7 @@ const stats: LevelStats = {
   enemiesTarget: 4,
   totalEnemiesDown: 0,
   secretRoomsFound: 0,
-  secretRoomsTotal: 1,
+  secretRoomsTotal: 2,
   cleanRun: true,
   comunePeed: false,
   suvsPeed: 0,
@@ -227,7 +227,7 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   stats.enemiesTarget = startAct === 1 ? 4 : startAct === 2 ? 6 : 0;
   stats.totalEnemiesDown = 0;
   stats.secretRoomsFound = 0;
-  stats.secretRoomsTotal = 1;
+  stats.secretRoomsTotal = 2;
   stats.cleanRun = startAct === 1;
   stats.comunePeed = false;
   stats.suvsPeed = 0;
@@ -306,6 +306,12 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
         player.ammo += ammoGift;
         player.spritzBottles += spritzGift;
         hud.pushToast(`+${ammoGift} COLPI / +${spritzGift} SPRITZ`);
+      },
+      () => {
+        player.magSize = 16;
+        player.magAmmo = 16;
+        player.ammo += 18;
+        audio.playReload();
       }
     );
   } else if (act === 2) {
@@ -317,12 +323,6 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
         selectWeapon('pistol');
         hud.pushToast('+36 COLPI BERETTA');
         audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
-      },
-      () => {
-        player.magSize = 16;
-        player.magAmmo = 16;
-        player.ammo += 18;
-        audio.playReload();
       }
     );
   } else {
@@ -1007,11 +1007,11 @@ function findNearestInteractable(): { label: string; run: () => void } | null {
   let best: { label: string; run: () => void } | null = null;
 
   for (const npc of world.npcs) {
-    const d = npc.position.distanceTo(new THREE.Vector3(playerPos.x, 0, playerPos.z));
+    const d = npc.position.distanceTo(playerPos);
     if (d < npc.interactRadius && d < bestDist) {
       bestDist = d;
       best = {
-        label: `[E] Parla con ${npc.name}`,
+        label: npc.interactLabel ?? `[E] Parla con ${npc.name}`,
         run: () => {
           npc.talked = true;
           startDialogue(npc.onInteract());
@@ -1367,7 +1367,7 @@ hud.onDevTestFinale(() => {
   stats.spritzDrunk = 5;
   stats.litersPeed = 3.4;
   stats.secretRoomsFound = 0;
-  stats.secretRoomsTotal = 1;
+  stats.secretRoomsTotal = 2;
   stats.cleanRun = true;
   stats.bossDefeated = true;
   stats.maxCombo = 5;
@@ -1466,8 +1466,10 @@ function loop(nowMs: number): void {
 
     const overDrunk = Math.max(0, (player.drunk - OVERDRUNK_THRESHOLD) / (1 - OVERDRUNK_THRESHOLD));
     const drunkSway = Math.sin(t * (2.1 + overDrunk * 1.4)) * (0.025 * player.drunk + 0.065 * overDrunk);
+    const floorY = world.getFloorHeight ? world.getFloorHeight(playerPos.x, playerPos.z) : 0;
+    playerPos.y = floorY;
     camera.position.copy(playerPos);
-    camera.position.y = 1.68 + Math.sin(t * 9.5) * 0.03 * Math.min(1, moveSpeed / 6);
+    camera.position.y = floorY + 1.68 + Math.sin(t * 9.5) * 0.03 * Math.min(1, moveSpeed / 6);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw + drunkSway * (0.35 + overDrunk * 0.9);
     camera.rotation.x = pitch + Math.cos(t * 2.6) * 0.045 * overDrunk;

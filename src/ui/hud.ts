@@ -406,7 +406,7 @@ export class GameHUD {
               <div class="end-tally-row">
                 <span class="end-tally-label">STANZE SEGRETE</span>
                 <span class="end-tally-dots"></span>
-                <span class="end-tally-val" id="end-v-secret">- / 1</span>
+                <span class="end-tally-val" id="end-v-secret">- / 2</span>
                 <span class="end-tally-bonus" id="end-b-secret"></span>
               </div>
               <div class="end-tally-row">

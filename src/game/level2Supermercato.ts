@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPS1Material, loadPS1Texture, makePixelTexture } from '../engine/ps1Material';
 import { ModelRegistry } from '../engine/modelLoader';
-import { animatePS1Humanoid, createPS1Humanoid, type PS1HumanoidRig } from './characters';
+import { createPS1Humanoid, type PS1HumanoidRig } from './characters';
 import {
   createBurstHelpers,
   makeAmmoMesh,
@@ -62,8 +62,7 @@ function makeShoppingCart(models: ModelRegistry): THREE.Group {
 export function buildLevel2Supermercato(
   models: ModelRegistry,
   _getStats: () => LevelStats,
-  onLaSerteSupply: () => void,
-  onBeautyggPatch?: () => void
+  onLaSerteSupply: () => void
 ): GameLevel {
   const scene = new THREE.Scene();
   // Radioactive cyan-mint supermarket atmosphere (MANHUNT 2 music video!)
@@ -1471,91 +1470,68 @@ export function buildLevel2Supermercato(
   chairGroup.add(cSeat, cBackPost, cBack, cArmL, cArmR, cArmPostL, cArmPostR, makeBlobShadow(0.45));
   deskGroup.add(chairGroup);
 
-  // Spawn Geremia (geremia.glb + Gucci GG2454/S + No Label back tee print!) seated inside workstation group
-  const geremiaRig: PS1HumanoidRig =
-    models.createCharacterRigSync('geremia') ??
-    createPS1Humanoid({
-      id: 'geremia-backroom',
-      skinColor: 0xe2bda2,
-      shirtColor: 0x22262e,
-      pantsColor: 0x1b2028,
-      hairColor: 0x3b2a1e,
-      hairStyle: 'messy',
-      sunglasses: true,
-    });
-  // SitPC clip has feet at local Y=0.399 -> offset Y=-0.422 at scale 1.06 drops soles cleanly to Y=0.00 and butt flush on cushion!
-  geremiaRig.group.position.set(0, -0.422, 0.58);
-  geremiaRig.group.rotation.y = Math.PI; // facing local -Z straight toward laptop & doorway
-  deskGroup.add(geremiaRig.group);
   backroomGroup.add(deskGroup);
   backroomGroup.updateMatrixWorld(true);
-  animatePS1Humanoid(geremiaRig, 'seated_pc', 0, false);
 
-  const geremiaWorldPos = new THREE.Vector3();
-  geremiaRig.group.getWorldPosition(geremiaWorldPos);
-  const geremiaFacingYaw = deskRotY + Math.PI;
+  const chairWorldPos = new THREE.Vector3();
+  chairGroup.getWorldPosition(chairWorldPos);
 
-  // Register Beautygg7 as a secret NPC (hidden on radar!) with tight desk-front interact radius (zero overlap with CZ)
-  let beautyggWarnedDoor = false;
-  let beautyggPatchGiven = false;
+  // Visible paper note left on the abandoned dev desk
+  const noteTex = makePixelTexture(
+    64,
+    80,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#f4eed9';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#dfd5ba';
+      ctx.fillRect(0, 0, w, 4);
+      ctx.fillStyle = '#2d3138';
+      for (let row = 0; row < 9; row++) {
+        const y = 12 + row * 7;
+        const len = 34 + ((row * 17) % 18);
+        ctx.fillRect(7, y, Math.min(w - 14, len), 2);
+      }
+      ctx.fillStyle = '#1b5e8a';
+      ctx.fillRect(7, 70, 22, 2);
+    },
+    1,
+    1
+  );
+  const noteGroup = new THREE.Group();
+  noteGroup.position.set(-0.28, deskTopY + 0.012, -0.06);
+  noteGroup.rotation.y = -0.24;
+  const noteMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.24, 0.3),
+    createPS1Material({ map: noteTex, color: 0xfff8e6, side: THREE.DoubleSide })
+  );
+  noteMesh.rotation.x = -Math.PI / 2;
+  noteGroup.add(noteMesh);
+  deskGroup.add(noteGroup);
+  deskGroup.updateMatrixWorld(true);
+
+  const noteWorldPos = new THREE.Vector3();
+  noteGroup.getWorldPosition(noteWorldPos);
   npcs.push({
-    id: 'geremia-backroom',
-    name: 'Beautygg7',
-    roleTag: 'DEV / RETROBOTTEGA SEGRETA',
+    id: 'dev-note-act2',
+    name: 'Appunto del Dev',
+    roleTag: 'FOGLIETTO SULLA SCRIVANIA',
     color: '#44ffff',
-    position: new THREE.Vector3(26.15, 0, -13.65),
-    mesh: geremiaRig.group,
-    interactRadius: 2.3,
+    position: noteWorldPos.clone().setY(0),
+    mesh: noteGroup,
+    interactRadius: 2.8,
     talked: false,
     hiddenOnRadar: true,
-    onInteract: (): DialogueLine[] => {
-      if (doorOpen) {
-        beautyggWarnedDoor = true;
-        return [
-          {
-            speaker: 'BEAUTYGG7',
-            color: '#44ffff',
-            text: 'Oh! Chiudi subito quella porta, bocia! Non vedi che siamo chiusi qui dentro? Se entra la vigilanza siamo rovinati.',
-          },
-        ];
-      }
-      if (!beautyggPatchGiven) {
-        beautyggPatchGiven = true;
-        onBeautyggPatch?.();
-        const lines: DialogueLine[] = [];
-        if (!beautyggWarnedDoor) {
-          beautyggWarnedDoor = true;
-          lines.push({
-            speaker: 'BEAUTYGG7',
-            color: '#44ffff',
-            text: 'Oh! Chiudi subito quella porta, bocia! Non vedi che siamo chiusi qui dentro? Se entra la vigilanza siamo rovinati.',
-          });
-        }
-        lines.push(
-          {
-            speaker: 'BEAUTYGG7',
-            color: '#44ffff',
-            text: 'Ecco, bravo, così si sta tranquilli. Ma come hai fatto a trovarci? Mi ero chiuso qui dietro con CZ a sistemare i bug di questo gioco prima che esca il disco...',
-          },
-          {
-            speaker: 'BEAUTYGG7',
-            color: '#44ffff',
-            text: 'Già che sei arrivato fin qui ti faccio una micro-patch al volo dal portatile: ti ho allargato il caricatore della Beretta a 16 colpi e buttato dentro un po’ di munizioni.',
-          }
-        );
-        return lines;
-      }
-      return [
-        {
-          speaker: 'BEAUTYGG7',
-          color: '#44ffff',
-          text: 'La patch te l’ho già caricata, bocia: caricatore da 16 e munizioni extra. Lasciami fixare ’sti bug, e quando esci richiudi la porta!',
-        },
-      ];
-    },
+    interactLabel: '[E] Leggi Appunti del Dev',
+    onInteract: (): DialogueLine[] => [
+      {
+        speaker: 'APPUNTO DEL DEV',
+        color: '#44ffff',
+        text: 'Trasloco forzato. Alla fine anche No Label si è rivelato un paron e mi ha fatto sgobbare fino alle 4 di notte senza neanche uno Spritz. Ci siamo spostati con CZ dietro i palazzi in Piazza a Conselve. Comunque se hai trovato ’sta stanza vuota nel supermercato sei un pazzo vero, rispetto.',
+      },
+    ],
   });
 
-  // Colliders for rotated workstation (leaves ~1.35m walkway behind chair against East wall to inspect the back print!)
+  // Colliders for rotated workstation (leaves ~1.35m walkway behind chair against East wall)
   colliders.push({
     id: 'br-geremia-desk',
     minX: deskX - 0.52,
@@ -1566,10 +1542,10 @@ export function buildLevel2Supermercato(
   });
   colliders.push({
     id: 'br-geremia-chair',
-    minX: geremiaWorldPos.x - 0.34,
-    maxX: geremiaWorldPos.x + 0.34,
-    minZ: geremiaWorldPos.z - 0.38,
-    maxZ: geremiaWorldPos.z + 0.38,
+    minX: chairWorldPos.x - 0.34,
+    maxX: chairWorldPos.x + 0.34,
+    minZ: chairWorldPos.z - 0.38,
+    maxZ: chairWorldPos.z + 0.38,
     maxY: 1.35,
   });
 
@@ -1703,112 +1679,7 @@ export function buildLevel2Supermercato(
   bottle2.rotation.y = 1.2;
   backroomGroup.add(tray, papers, lighter, scaleBody, ashtray, bottle1, bottle2);
 
-  // Spawn CZ / Nick (cz.glb) — animated with idle_smoke + lit conical joint + Campari trade dialogue!
-  const czRig: PS1HumanoidRig =
-    models.createCharacterRigSync('cz') ??
-    createPS1Humanoid({
-      id: 'cz-backroom',
-      skinColor: 0xdcb89d,
-      shirtColor: 0xefefef,
-      pantsColor: 0x253042,
-      hairColor: 0x221710,
-      hairStyle: 'messy',
-      sunglasses: false,
-    });
-  czRig.group.traverse((obj) => {
-    if (obj.name.startsWith('CZGlasses') || obj.name === 'Glasses') {
-      obj.visible = false;
-    }
-  });
-  const czX = 22.85;
-  const czZ = -9.45;
-  czRig.group.position.set(czX, 0, czZ);
-  czRig.group.rotation.y = -0.62 + Math.PI; // rotated 180 deg keeping exact position
-  czRig.group.add(makeBlobShadow(0.52));
-  backroomGroup.add(czRig.group);
-  colliders.push({
-    id: 'br-cz-body',
-    minX: czX - 0.42,
-    maxX: czX + 0.42,
-    minZ: czZ - 0.42,
-    maxZ: czZ + 0.42,
-    maxY: 2.0,
-  });
-
-  npcs.push({
-    id: 'cz-backroom',
-    name: 'CZ',
-    roleTag: 'RETROBOTTEGA SEGRETA',
-    color: '#f0b84a',
-    position: new THREE.Vector3(czX, 0, czZ),
-    mesh: czRig.group,
-    interactRadius: 2.1,
-    talked: false,
-    hiddenOnRadar: true,
-    onInteract: (): DialogueLine[] => [
-      {
-        speaker: 'CZ',
-        color: '#f0b84a',
-        text: 'Sjuen?',
-      },
-      {
-        speaker: 'CZ',
-        color: '#f0b84a',
-        text: 'No solo fumo zi.',
-      },
-      {
-        speaker: 'CZ',
-        color: '#f0b84a',
-        text: 'Portami due Campari e ti do un tocco.',
-      },
-      {
-        speaker: 'CZ',
-        color: '#f0b84a',
-        text: 'Top shit bro, me l’ha data il bimbo.',
-      },
-    ],
-  });
-
-  // Build conical 3D joint ("una canna in mano") + glowing orange ember tip, attached to CZ's right hand!
-  const jointGroup = new THREE.Group();
-  const jointPaperMat = createPS1Material({ color: 0xf2ede0 });
-  const jointFilterMat = createPS1Material({ color: 0xc29b6c });
-  const jointEmberMat = createPS1Material({ color: 0xff5a00, emissive: 0xff3300, unlit: true });
-  const jointCone = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.0055, 0.115, 6), jointPaperMat);
-  jointCone.position.y = 0.058;
-  const jointFilter = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0055, 0.025, 6), jointFilterMat);
-  jointFilter.position.y = 0.012;
-  const jointEmber = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 6, 6), jointEmberMat);
-  jointEmber.position.y = 0.118;
-  jointGroup.add(jointCone, jointFilter, jointEmber);
-
-  if (czRig.bones?.forearmR) {
-    // Attach directly to CZ's right forearm/wrist bone so it follows every puff!
-    jointGroup.position.set(0.01, 0.295, 0.015);
-    jointGroup.rotation.set(Math.PI * 0.48, 0.15, -0.35);
-    czRig.bones.forearmR.bone.add(jointGroup);
-  } else {
-    jointGroup.position.set(-0.34, 1.04, 0.24);
-    jointGroup.rotation.set(Math.PI * 0.45, 0, -0.2);
-    czRig.group.add(jointGroup);
-  }
-
-  // Rising soft smoke wisps drifting up from CZ's lit joint
-  const smokeMat = createPS1Material({ color: 0xd8dce0, transparent: true, opacity: 0.32 });
-  const smokePuffs: { mesh: THREE.Mesh; age: number; life: number; vx: number; vz: number }[] = [];
-  for (let i = 0; i < 4; i++) {
-    const sm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045, 0), smokeMat.clone());
-    sm.position.set(czX, 1.25, czZ);
-    backroomGroup.add(sm);
-    smokePuffs.push({
-      mesh: sm,
-      age: i * 0.65,
-      life: 2.6,
-      vx: (i % 2 === 0 ? 1 : -1) * 0.035,
-      vz: -0.025,
-    });
-  }
-  const emberWorldPos = new THREE.Vector3();
+  // (Abandoned dev room: CZ and Geremia moved out to Act 1 Piazza Conselve)
 
   // --- BACKROOM WAREHOUSE CLUTTER ("qualche props, un cestino, qualche cagata") ---
   placeStoreProp('prop-pallet-boxes', 20.55, -8.35, 0.14, {
@@ -1863,7 +1734,7 @@ export function buildLevel2Supermercato(
     models
   );
 
-  const updateEffects = (dt: number, elapsed: number, playerPos?: THREE.Vector3): void => {
+  const updateEffects = (dt: number, elapsed: number, _playerPos?: THREE.Vector3): void => {
     for (const p of pickups) {
       if (!p.collected) p.mesh.rotation.y = elapsed * 2.0;
     }
@@ -1898,51 +1769,12 @@ export function buildLevel2Supermercato(
       if (shutterLift >= 1) shutterPivot.visible = false;
     }
 
-    // Backroom animations: hinged secret door swing, Geremia head-tracking player, CZ smoking joint + rising smoke wisps
+    // Backroom animations: hinged secret door swing
     const targetDoorAngle = doorOpen ? Math.PI * 0.54 : 0;
     doorAngle += (targetDoorAngle - doorAngle) * Math.min(1, dt * 8.5);
     doorPivot.rotation.y = doorAngle;
 
-    let geremiaLookYaw = 0;
-    let czLookYaw = Math.sin(elapsed * 0.55) * 0.25;
-    if (playerPos && playerPos.x > 18.4 && playerPos.z > -17.4 && playerPos.z < -6.6) {
-      const gdx = playerPos.x - geremiaWorldPos.x;
-      const gdz = playerPos.z - geremiaWorldPos.z;
-      if (gdx * gdx + gdz * gdz < 11 * 11) {
-        let rel = Math.atan2(gdx, gdz) - geremiaFacingYaw;
-        while (rel > Math.PI) rel -= Math.PI * 2;
-        while (rel < -Math.PI) rel += Math.PI * 2;
-        geremiaLookYaw = Math.abs(rel) < 2.1 ? rel : 0;
-      }
-      const cdx = playerPos.x - czX;
-      const cdz = playerPos.z - czZ;
-      if (cdx * cdx + cdz * cdz < 9 * 9) {
-        let relCz = Math.atan2(cdx, cdz) - czRig.group.rotation.y;
-        while (relCz > Math.PI) relCz -= Math.PI * 2;
-        while (relCz < -Math.PI) relCz += Math.PI * 2;
-        if (Math.abs(relCz) < 1.9) czLookYaw = relCz;
-      }
-    }
-    animatePS1Humanoid(geremiaRig, 'seated_pc', elapsed, false, geremiaLookYaw);
     screenGlow.intensity = 0.65 + Math.sin(elapsed * 5.2) * 0.06 + Math.sin(elapsed * 11.3) * 0.03;
-    animatePS1Humanoid(czRig, 'idle_smoke', elapsed, false, czLookYaw);
-    const emberPulse = 0.85 + 0.35 * Math.pow(Math.max(0, Math.sin(elapsed * 0.68)), 4);
-    jointEmber.scale.setScalar(emberPulse);
-    jointEmber.getWorldPosition(emberWorldPos);
-    for (const sp of smokePuffs) {
-      sp.age += dt;
-      if (sp.age >= sp.life) {
-        sp.age = 0;
-        sp.mesh.position.copy(emberWorldPos);
-      } else {
-        const p = sp.age / sp.life;
-        sp.mesh.position.y += dt * 0.26;
-        sp.mesh.position.x += dt * (sp.vx + Math.sin(elapsed * 2.0 + sp.age * 3.0) * 0.02);
-        sp.mesh.position.z += dt * sp.vz;
-        sp.mesh.scale.setScalar(0.65 + p * 2.1);
-        (sp.mesh.material as THREE.MeshLambertMaterial).opacity = Math.max(0, (1 - p) * 0.32);
-      }
-    }
     updateBursts(dt);
   };
 
