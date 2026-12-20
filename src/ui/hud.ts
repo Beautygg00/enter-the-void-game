@@ -37,12 +37,12 @@ interface EndRankTier {
 
 const MAX_RANK_SCALE = 50000;
 const END_RANK_TIERS: EndRankTier[] = [
-  { min: 0, short: 'ABOCIA', name: 'ABOCIA', color: '#9e9e96' },
-  { min: 15000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#f0f0e8' },
-  { min: 25000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#ebcc5e' },
-  { min: 35000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ebcc5e' },
-  { min: 42000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e04854' },
-  { min: 50000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#a8d0e6' },
+  { min: 0, short: 'ABOCIA', name: 'ABOCIA', color: '#8f8f88' },
+  { min: 15000, short: 'TOSO', name: 'TOSO SVEGLIO', color: '#7ee081' },
+  { min: 25000, short: 'PORTICI', name: 'RE DEL BAR PORTICI', color: '#f2c94c' },
+  { min: 35000, short: 'FLEXIMAN', name: 'FLEXIMAN DI VIA ROMA', color: '#ff8a3d' },
+  { min: 42000, short: 'SINDACO', name: 'SINDACO DI CONSELVE', color: '#e63946' },
+  { min: 50000, short: 'V. ACCIAIO', name: 'VENETO D’ACCIAIO', color: '#5ce1ff' },
 ];
 
 export function computeEndScoreBreakdown(
@@ -810,11 +810,11 @@ export class GameHUD {
       if (isMe && pos <= limit) foundInTop = true;
       const tier = getRankTierForScore(entry.score);
       const cls = ['lb-row', pos === 1 ? 'top1' : '', isMe ? 'me' : '', extraCls].filter(Boolean).join(' ');
-      return `<div class="${cls}">
-        <span class="lb-pos">#${pos}</span>
+      return `<div class="${cls}" style="border-left:3px solid ${tier.color};padding-left:6px">
+        <span class="lb-pos" style="color:${tier.color}">#${pos}</span>
         <span class="lb-name" title="${escapeHtml(tier.name)}">${escapeHtml(entry.username)}</span>
-        <span class="lb-rank-tag" style="color:${tier.color}">${tier.short}</span>
-        <span class="lb-score">${fmtPts(entry.score)}</span>
+        <span class="lb-rank-tag" style="color:${tier.color};border:1px solid ${tier.color}55;padding:0 4px">${tier.short}</span>
+        <span class="lb-score" style="color:${tier.color}">${fmtPts(entry.score)}</span>
         <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
       </div>`;
     };
@@ -1620,14 +1620,15 @@ export class GameHUD {
       if (yPx < -rowH * 2 || yPx > visibleRows * rowH + rowH * 2) continue;
       const passed = visualIdx > playerZeroSlot;
       const shownRank = minRank + visualIdx;
+      const rvTier = getRankTierForScore(rv.score);
       html += `
-        <div class="end-lb-row" style="position:absolute;left:0;right:0;top:0;transform:translateY(${yPx.toFixed(1)}px);color:${passed ? '#6b6b64' : '#b8b8b0'}">
+        <div class="end-lb-row" style="position:absolute;left:0;right:0;top:0;transform:translateY(${yPx.toFixed(1)}px);border-left:2px solid ${rvTier.color};padding-left:6px;color:${passed ? '#6b6b64' : '#b8b8b0'}">
           <span style="overflow:hidden;text-overflow:ellipsis">
-            <span class="end-lb-rank-col" style="color:${passed ? '#555550' : '#f0f0e8'}">#${shownRank}</span>
+            <span class="end-lb-rank-col" style="color:${passed ? '#555550' : rvTier.color}">#${shownRank}</span>
             <span>${escapeHtml(rv.username)}</span>
-            <span class="end-lb-badge-tag">[${escapeHtml(rv.rankBadge)}]</span>
+            <span class="end-lb-badge-tag" style="color:${passed ? '#5a5a54' : rvTier.color}">[${escapeHtml(rvTier.short)}]</span>
           </span>
-          <span style="flex-shrink:0">${fmtPts(rv.score)}</span>
+          <span style="flex-shrink:0;color:${passed ? '#6b6b64' : rvTier.color}">${fmtPts(rv.score)}</span>
         </div>
       `;
     }
@@ -1685,18 +1686,19 @@ export class GameHUD {
     this.endLbTop10El.innerHTML =
       top10.length > 0
         ? top10
-            .map(
-              (r) => `
-          <div class="end-lb-row" style="background:${r.isMe ? '#a8d0e6' : 'transparent'};color:${r.isMe ? '#000' : '#b8b8b0'};font-weight:${r.isMe ? 700 : 400}">
+            .map((r) => {
+              const rTier = getRankTierForScore(r.score);
+              return `
+          <div class="end-lb-row" style="background:${r.isMe ? rTier.color : 'transparent'};border-left:2px solid ${rTier.color};padding-left:6px;color:${r.isMe ? '#000' : '#b8b8b0'};font-weight:${r.isMe ? 700 : 400}">
             <span style="overflow:hidden;text-overflow:ellipsis">
-              <span class="end-lb-rank-col" style="color:${r.isMe ? '#000' : '#f0f0e8'}">#${r.rank}</span>
+              <span class="end-lb-rank-col" style="color:${r.isMe ? '#000' : rTier.color}">#${r.rank}</span>
               <span>${escapeHtml(r.username)}</span>
-              <span class="end-lb-badge-tag">[${escapeHtml(r.rankBadge)}]</span>
+              <span class="end-lb-badge-tag" style="color:${r.isMe ? 'rgba(0,0,0,0.75)' : rTier.color}">[${escapeHtml(rTier.short)}]</span>
             </span>
-            <span style="flex-shrink:0">${fmtPts(r.score)}</span>
+            <span style="flex-shrink:0;color:${r.isMe ? '#000' : rTier.color}">${fmtPts(r.score)}</span>
           </div>
-        `
-            )
+        `;
+            })
             .join('')
         : `<div class="end-lb-row" style="justify-content:center;color:#788894">Nessuna run registrata ancora.</div>`;
 
