@@ -1314,7 +1314,7 @@ export function buildLevel1Conselve(
     },
     {
       id: 'yanez',
-      name: 'Yanez',
+      name: 'Yaneez',
       roleTag: "VENETO D'ACCIAIO / MARCO POLO",
       color: '#d93829',
       pos: [-20.5, 8.55],
@@ -1328,7 +1328,7 @@ export function buildLevel1Conselve(
       },
       onInteract: (): DialogueLine[] => [
         {
-          speaker: 'YANEZ',
+          speaker: 'YANEEZ',
           color: '#d93829',
           text: 'Diocca, neanche una figa in giro, sta città è morta. Chiama Giovi che tiri su la Multipla che ndemo a Padova!',
         },

@@ -884,6 +884,7 @@ export class GameHUD {
         <div class="book-card"><b>LA SERTE</b><br/>Veneto d’Acciaio, ha un legame controverso col paròn dell’amianto. Ti apre il passaggio al Supermercato Ciano e ti rifornisce di colpi.</div>
         <div class="book-card"><b>SICKMATTEO665½</b><br/>La costola bolognese di Veneto d’Acciaio. Occhialini ovali, cargo, Salomon. La sua gentilezza contrasta l’eteropessimismo.</div>
         <div class="book-card"><b>JOAQUIM MERDAVIC</b><br/>Grezzo liricista contemporaneo, unico membro di Veneto d’Acciaio riemigrato in Lombardia. Tifa Fleximan.</div>
+        <div class="book-card"><b>YANEEZ</b><br/>L’apripista. Il primo di Veneto d’Acciaio a farlo. Non si conosce il suo volto e non presenzia mai ai concerti a causa di motivi di natura mai chiarita. Viene rappresentato metaforicamente dalla figura di Marco Polo.</div>
         <div class="book-card"><b>EL VECIO MARITAN</b><br/>Custode dei campi veneti col bastone contro i cani randagi.</div>
         <div class="book-card"><b>IL PARÒN DELL’AMIANTO</b><br/>Tiene sequestrato il disco “Enter the Void” dentro il SUV Blindato al Capannone Nord.</div>
       </div>
