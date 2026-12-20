@@ -10,7 +10,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    outDir: isSubpathBuild ? 'dist/enter-the-void' : 'dist',
+    outDir: isSubpathBuild ? 'dist/the-void-enter' : 'dist',
     emptyOutDir: true,
   },
 });

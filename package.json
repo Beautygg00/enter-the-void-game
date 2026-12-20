@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:cf": "rm -rf dist && BUILD_SUBPATH=1 tsc && BUILD_SUBPATH=1 vite build && printf '/ /enter-the-void/ 302\\n/enter-the-void /enter-the-void/ 302\\n' > dist/_redirects && printf '/enter-the-void/assets/*.js\\n  Cache-Control: public, max-age=31536000, immutable\\n/enter-the-void/assets/*.css\\n  Cache-Control: public, max-age=31536000, immutable\\n' > dist/_headers",
+    "build:cf": "rm -rf dist && BUILD_SUBPATH=1 tsc && BUILD_SUBPATH=1 vite build && printf '/ /the-void-enter/ 302\\n/the-void-enter /the-void-enter/ 302\\n' > dist/_redirects && printf '/the-void-enter/assets/*.js\\n  Cache-Control: public, max-age=31536000, immutable\\n/the-void-enter/assets/*.css\\n  Cache-Control: public, max-age=31536000, immutable\\n' > dist/_headers",
     "preview": "vite preview",
     "fetch:conselve": "node scripts/fetch-conselve.mjs"
   },
