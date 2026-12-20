@@ -758,12 +758,11 @@ body,
 .reward-box-title {
   font-family: Impact, 'Arial Narrow', sans-serif;
   color: #f0f0e8;
-  font-size: 1.45rem;
-  letter-spacing: 0.05em;
-  line-height: 1.05;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: clamp(0.88rem, 1.8vw, 1.08rem);
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .reward-actions {
@@ -1451,7 +1450,7 @@ body,
     height: 68px;
   }
   .reward-box-title {
-    font-size: 1.15rem;
+    font-size: 0.86rem;
   }
   .end-lb-section {
     padding: 8px 12px 6px 12px;
