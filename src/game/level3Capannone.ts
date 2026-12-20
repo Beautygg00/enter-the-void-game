@@ -560,7 +560,20 @@ export function buildLevel3Capannone(
     const fMesh = new THREE.Mesh(new THREE.PlaneGeometry(fw, 2.2), fenceMat);
     fMesh.position.set(fx, 1.1, 11.4);
     scene.add(fMesh);
+    colliders.push({
+      id: `a3-fence-${fx}`,
+      minX: fx - fw / 2,
+      maxX: fx + fw / 2,
+      minZ: 11.1,
+      maxZ: 11.7,
+      maxY: 2.4,
+    });
   }
+  // Exterior field boundaries (keep player on grass plane [-27.5..27.5, 5..39.5])
+  colliders.push(
+    { id: 'a3-field-w', minX: -29, maxX: -27.2, minZ: 4, maxZ: 42, maxY: 4 },
+    { id: 'a3-field-e', minX: 27.2, maxX: 29, minZ: 4, maxZ: 42, maxY: 4 }
+  );
 
   // Warehouse Asbestos Corrugated Walls + Roof
   const warehouseTex = loadPS1Texture('assets/textures/wall-warehouse-ps1.jpg', 5, 1);

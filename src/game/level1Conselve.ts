@@ -1287,7 +1287,7 @@ export function buildLevel1Conselve(
               speaker: 'JOAQUIM MERDAVIC',
               color: '#e06438',
               voiceId: 'merdavic_done',
-              text: 'Due su due fritti con la vescica! Fleximan c’ha la tua stessa luce negli occhi.',
+              text: 'Tre su tre fritti con la vescica! Fleximan c’ha la tua stessa luce negli occhi.',
             },
             {
               speaker: 'JOAQUIM MERDAVIC',
@@ -3428,7 +3428,7 @@ export function buildLevel1Conselve(
     scene,
     spawnPos: new THREE.Vector3(-21, 1.68, -6),
     spawnYaw: 0,
-    arenaHalfSize: 58,
+    arenaHalfSize: 68,
     colliders,
     npcs,
     npcRigs,

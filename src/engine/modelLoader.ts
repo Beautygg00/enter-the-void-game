@@ -64,9 +64,12 @@ export class ModelRegistry {
         const res = await fetch('assets/models/manifest.json');
         if (res.ok) {
           this.manifest = (await res.json()) as ModelManifest;
+        } else {
+          this.manifestPromise = null;
         }
       } catch {
         this.manifest = {};
+        this.manifestPromise = null;
       }
     })();
     return this.manifestPromise;
@@ -104,7 +107,10 @@ export class ModelRegistry {
     const keySet = act === 2 ? ACT2_ONLY_KEYS : ACT3_ONLY_KEYS;
     const actKeys = Object.keys(this.manifest).filter((k) => keySet.has(k));
     if (actKeys.length === 0) return;
-    const p = this.preloadCharacters(actKeys, onProgress);
+    const p = this.preloadCharacters(actKeys, onProgress).catch((err) => {
+      this.actPromises.delete(act);
+      throw err;
+    });
     this.actPromises.set(act, p);
     return p;
   }

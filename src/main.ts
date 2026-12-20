@@ -242,6 +242,35 @@ function resetRunState(startAct: 1 | 2 | 3): void {
   shieldZapAt = 0;
 }
 
+let transitionTimer: number | null = null;
+const cartHitCooldowns = new WeakMap<EnemyEntity, number>();
+
+function clearInputs(): void {
+  keys.clear();
+  mouseRightDown = false;
+  audio.stopPeeLoop();
+}
+
+function disposeCurrentWorld(): void {
+  if (peeSystem) {
+    peeSystem.dispose();
+  }
+  if (!world) return;
+  world.scene.remove(camera);
+  for (const pr of enemyProjectiles) {
+    world.scene.remove(pr.mesh);
+  }
+  for (const tr of tracerLines) {
+    world.scene.remove(tr.line);
+    tr.line.geometry.dispose();
+    if (Array.isArray(tr.line.material)) tr.line.material.forEach((m) => m.dispose());
+    else tr.line.material.dispose();
+  }
+  for (const rig of world.npcRigs.values()) rig.mixer?.stopAllAction();
+  for (const rig of world.enemyRigs.values()) rig.mixer?.stopAllAction();
+  world.scene.clear();
+}
+
 function resetActCounters(act: 1 | 2 | 3): void {
   stats.actNumber = act;
   stats.autoveloxFried = 0;
@@ -252,6 +281,7 @@ function resetActCounters(act: 1 | 2 | 3): void {
 
 function startDialogue(lines?: DialogueLine[]): void {
   if (!lines || lines.length === 0) return;
+  clearInputs();
   dialogueQueue = [...lines];
   const first = dialogueQueue[0];
   hud.showDialogue(first);
@@ -279,12 +309,17 @@ function advanceDialogue(): void {
 }
 
 async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
+  if (transitionTimer !== null) {
+    window.clearTimeout(transitionTimer);
+    transitionTimer = null;
+  }
+  clearInputs();
+  disposeCurrentWorld();
   transitioning = false;
   pendingActTransition = null;
   bookOpen = false;
   bossIntroPlayed = false;
   hud.showBook(false);
-  audio.stopPeeLoop();
   audio.stopVoiceLine();
 
   enemyProjectiles = [];
@@ -354,6 +389,7 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
 
 async function triggerActTransition(nextAct: 2 | 3): Promise<void> {
   running = false;
+  clearInputs();
   const unlocked = unlockAct(nextAct);
   hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
 
@@ -362,14 +398,23 @@ async function triggerActTransition(nextAct: 2 | 3): Promise<void> {
   const sub =
     nextAct === 2 ? 'MANHUNT 2 — CARRELLI, GUARDIE E ZOMBIE' : 'SIAMO IN FALLOUT — LIBERA ENTER THE VOID';
   hud.showIntermission(title, sub);
-  await models.ensureActModels(nextAct);
-  await loadAct(nextAct, true);
-  audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
-  window.setTimeout(() => {
+  try {
+    await models.ensureActModels(nextAct);
+    await loadAct(nextAct, true);
+    audio.playSporca('bene_bene', { priority: 'high', volume: 1.05 });
+    transitionTimer = window.setTimeout(() => {
+      transitionTimer = null;
+      hud.hideIntermission();
+      running = true;
+      hud.triggerFlash(nextAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
+    }, 1900);
+  } catch (err) {
+    console.warn('[ActTransition] failed:', err);
     hud.hideIntermission();
+    transitioning = false;
     running = true;
-    hud.triggerFlash(nextAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
-  }, 1900);
+    hud.pushToast('ERRORE CARICAMENTO ATTO — RIPROVA');
+  }
 }
 
 function awardCombo(basePoints: number, label: string, flashWord?: string, hitstop = false): void {
@@ -443,7 +488,7 @@ function triggerPlayerDeath(): void {
   if (gameOver) return;
   gameOver = true;
   running = false;
-  audio.stopPeeLoop();
+  clearInputs();
   audio.playSporca('svejate', { priority: 'high', volume: 1.15 });
   if (document.pointerLockElement) document.exitPointerLock();
   finishAndSubmitEndScreen('dead');
@@ -1111,9 +1156,13 @@ document.addEventListener('pointerlockchange', () => {
 
 window.addEventListener('mousemove', (e) => {
   if (!running || !pointerLocked || dialogueQueue.length > 0 || bookOpen || pauseMenuOpen) return;
-  yaw -= e.movementX * 0.0024;
-  pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0022));
+  const mx = Math.max(-80, Math.min(80, e.movementX));
+  const my = Math.max(-80, Math.min(80, e.movementY));
+  yaw -= mx * 0.0024;
+  pitch = Math.max(-1.2, Math.min(1.2, pitch - my * 0.0022));
 });
+
+window.addEventListener('blur', () => clearInputs());
 
 function tryPointerLock(): void {
   if (mobile.isTouchDevice()) return;
@@ -1154,7 +1203,7 @@ function setPaused(next: boolean): void {
   hud.showPause(next);
   hud.setLockBanner(!pointerLocked && !next && !mobile.isTouchDevice());
   if (next) {
-    audio.stopPeeLoop();
+    clearInputs();
     mobile.setVisible(false);
     if (document.pointerLockElement) document.exitPointerLock();
   } else {
@@ -1184,19 +1233,37 @@ hud.onRestartAct(() => {
   runUsedRestart = true;
   pauseMenuOpen = false;
   hud.showPause(false);
-  void loadAct(world.actNumber, false);
-  tryPointerLock();
+  player.hp = 100;
+  player.drunk = 0.08;
+  player.bladder = 0.35;
+  player.ammo = Math.max(player.ammo, 24);
+  player.magAmmo = player.magSize;
+  player.spritzBottles = Math.max(player.spritzBottles, 2);
+  player.combo = 1;
+  player.comboTimer = 0;
+  player.reloadingUntil = 0;
+  const actToReload = world.actNumber;
+  running = false;
+  void loadAct(actToReload, false).then(() => {
+    running = true;
+    tryPointerLock();
+  });
 });
 
 hud.onReturnToMenu(() => {
+  if (transitionTimer !== null) {
+    window.clearTimeout(transitionTimer);
+    transitionTimer = null;
+  }
   running = false;
   gameOver = false;
   transitioning = false;
   bookOpen = false;
   pauseMenuOpen = false;
   dialogueQueue = [];
-  audio.stopPeeLoop();
+  clearInputs();
   audio.stopVoiceLine();
+  hud.hideIntermission();
   mobile.setVisible(false);
   if (document.pointerLockElement) document.exitPointerLock();
   hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
@@ -1328,6 +1395,10 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
     tryPointerLock();
     hud.triggerFlash(startAct === 1 ? 'CONSELVE' : startAct === 2 ? 'MANHUNT 2' : 'SIAMO IN FALLOUT', 300);
     if (isPhoneLike() && window.matchMedia('(orientation: portrait)').matches) setPaused(true);
+  } catch (err) {
+    console.warn('[StartGame] failed:', err);
+    hud.hideIntermission();
+    hud.setUsernameError('Errore di caricamento — ricarica la pagina e riprova.');
   } finally {
     isStarting = false;
   }
@@ -1387,9 +1458,16 @@ void fetchLeaderboard(savedUserAtBoot).then((res) =>
 );
 
 void (async () => {
-  await models.init((loaded, total) => hud.setBootProgress(loaded, total));
-  world = buildLevel1Conselve(models, () => stats, () => {}, () => {});
-  world.scene.add(camera);
+  try {
+    await models.init((loaded, total) => hud.setBootProgress(loaded, total));
+    if (!running && !isStarting) {
+      world = buildLevel1Conselve(models, () => stats, () => {}, () => {});
+      world.scene.add(camera);
+    }
+  } catch (err) {
+    console.warn('[Boot] preload failed:', err);
+    hud.setBootProgress(1, 1);
+  }
 })();
 
 let lastTime = performance.now();
@@ -1397,7 +1475,7 @@ let lastTime = performance.now();
 function loop(nowMs: number): void {
   requestAnimationFrame(loop);
   document.body.classList.toggle('in-game', running && !gameOver);
-  const rawDt = Math.min(0.05, (nowMs - lastTime) / 1000);
+  const rawDt = Math.max(0, Math.min(0.05, (nowMs - lastTime) / 1000));
   lastTime = nowMs;
 
   if (!world) return;
@@ -1411,9 +1489,11 @@ function loop(nowMs: number): void {
     }
 
     const dt = rawDt;
-    stats.timeSeconds += dt;
-    const t = stats.timeSeconds;
     const paused = dialogueQueue.length > 0 || bookOpen || pauseMenuOpen || transitioning;
+    if (!paused) {
+      stats.timeSeconds += dt;
+    }
+    const t = stats.timeSeconds;
     mobile.setVisible(!paused && !gameOver);
 
     if (player.comboTimer > 0) {
@@ -1486,6 +1566,10 @@ function loop(nowMs: number): void {
       audio.startPeeLoop();
     } else {
       audio.stopPeeLoop();
+      if (!paused) {
+        // Very slow passive regen prevents bladder soft-locks if all Spritz are exhausted
+        player.bladder = Math.min(1, player.bladder + dt * 0.005);
+      }
     }
 
     const camDir = new THREE.Vector3();
@@ -1618,6 +1702,9 @@ function loop(nowMs: number): void {
       for (const en of world.enemies) {
         if (en.state === 'dead') continue;
         if (en.position.distanceTo(dp.position) < 1.55) {
+          const nextAllowed = cartHitCooldowns.get(en) ?? 0;
+          if (t < nextAllowed) continue;
+          cartHitCooldowns.set(en, t + 0.45);
           en.hp -= 85;
           audio.playCartCrash();
           audio.playSporca('buaaah', { priority: 'high', volume: 1.0 });
@@ -1664,6 +1751,12 @@ function loop(nowMs: number): void {
       if (tracerLines[i].life <= 0) {
         world.scene.remove(tracerLines[i].line);
         tracerLines[i].line.geometry.dispose();
+        const mat = tracerLines[i].line.material;
+        if (Array.isArray(mat)) {
+          mat.forEach((m) => m.dispose());
+        } else {
+          mat.dispose();
+        }
         tracerLines.splice(i, 1);
       }
     }
@@ -1916,6 +2009,9 @@ function loop(nowMs: number): void {
               en.position.addScaledVector(side, spd * 0.78 * dt);
             }
             resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
+            // Keep Paron Boss strictly inside Capannone Amianto (walls x: ±26, z: -36..5.5)
+            en.position.x = Math.max(-24.2, Math.min(24.2, en.position.x));
+            en.position.z = Math.max(-34.2, Math.min(3.8, en.position.z));
             en.mesh.position.set(en.position.x, 0, en.position.z);
             const bossMode = en.recoilUntil && t < en.recoilUntil ? 'shoot_recoil' : 'run';
             if (rig) animatePS1Humanoid(rig, bossMode, t, t < en.hitFlashUntil);

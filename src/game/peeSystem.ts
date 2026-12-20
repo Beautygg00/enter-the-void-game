@@ -60,6 +60,18 @@ export class PeeSystem {
     this.scene = scene;
   }
 
+  public dispose(): void {
+    for (const d of this.drops) this.scene.remove(d.mesh);
+    this.drops.length = 0;
+    for (const m of this.decals) this.scene.remove(m);
+    this.decals.length = 0;
+    this.puddles.length = 0;
+    this.dropGeo.dispose();
+    this.dropMat.dispose();
+    this.decalGeo.dispose();
+    this.decalMat.dispose();
+  }
+
   private addPuddle(x: number, z: number, now: number): void {
     for (const p of this.puddles) {
       if ((p.x - x) ** 2 + (p.z - z) ** 2 < 0.85 * 0.85) {

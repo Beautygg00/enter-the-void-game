@@ -158,7 +158,8 @@ export class PS1Renderer {
       depthWrite: false,
     });
 
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat);
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    const quad = new THREE.Mesh(quadGeo, this.postMat);
     this.postScene.add(quad);
 
     this.setGraphicsMode('hd');
@@ -214,6 +215,7 @@ export class PS1Renderer {
     this.canvasEl.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
       this.resize();
+      this.setGraphicsMode(this.mode);
       onRestored();
     });
   }
@@ -241,6 +243,9 @@ export class PS1Renderer {
   }
 
   public dispose(): void {
+    this.postScene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+    });
     this.target.dispose();
     this.postMat.dispose();
     this.renderer.dispose();

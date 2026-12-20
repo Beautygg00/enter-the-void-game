@@ -53,9 +53,8 @@ export class MobileControls {
 
   private detectInitialTouch(): void {
     const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    const hasTouch = 'ontouchstart' in window && navigator.maxTouchPoints > 0;
     const forcedTouch = new URLSearchParams(window.location.search).get('touch') === '1';
-    if (coarse || hasTouch || forcedTouch) {
+    if (coarse || forcedTouch) {
       this.enableTouchMode();
     } else {
       const unlockTouch = (): void => {

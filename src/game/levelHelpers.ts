@@ -208,6 +208,11 @@ export function createBurstHelpers(
       b.mesh.rotation.y += dt * 5;
       if (b.life <= 0 || b.mesh.position.y < 0) {
         scene.remove(b.mesh);
+        if (Array.isArray(b.mesh.material)) {
+          b.mesh.material.forEach((m) => m.dispose());
+        } else {
+          b.mesh.material.dispose();
+        }
         bursts.splice(i, 1);
       }
     }

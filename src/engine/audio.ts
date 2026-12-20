@@ -28,7 +28,12 @@ export class AudioEngine {
   private ambientGain: GainNode | null = null;
   private manifest: InstrumentalManifest = {};
   private voiceManifest: InstrumentalManifest = {};
+  private musicCache = new Map<string, AudioBuffer>();
   private voiceCache = new Map<string, AudioBuffer>();
+  private sharedNoiseBuffer: AudioBuffer | null = null;
+  private musicLoadGen = 0;
+  private voiceLoadGen = 0;
+  private lifecycleBound = false;
   private activeVoiceSource: AudioBufferSourceNode | null = null;
   private activeVoicePriority: 'high' | 'normal' | null = null;
   private lastSporcaAt = 0;
@@ -60,8 +65,22 @@ export class AudioEngine {
       this.startAmbientHum();
     }
 
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume();
+    if (!this.lifecycleBound) {
+      this.lifecycleBound = true;
+      const resumeIfNeeded = (): void => {
+        if (this.ctx && this.ctx.state !== 'running') {
+          void this.ctx.resume().catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) resumeIfNeeded();
+      });
+      window.addEventListener('touchstart', resumeIfNeeded, { passive: true });
+      window.addEventListener('pointerdown', resumeIfNeeded, { passive: true });
+    }
+
+    if (this.ctx.state !== 'running') {
+      await this.ctx.resume().catch(() => {});
     }
 
     try {
@@ -103,6 +122,7 @@ export class AudioEngine {
   }
 
   public stopVoiceLine(): void {
+    this.voiceLoadGen++;
     if (this.activeVoiceSource) {
       try {
         this.activeVoiceSource.stop();
@@ -116,9 +136,10 @@ export class AudioEngine {
 
   public async playVoiceLine(voiceId?: string): Promise<void> {
     this.stopVoiceLine();
+    const gen = this.voiceLoadGen;
     if (!voiceId || !this.ctx || !this.masterGain) return;
     const decoded = await this.decodeVoice(voiceId);
-    if (!decoded || !this.ctx || !this.masterGain) return;
+    if (gen !== this.voiceLoadGen || !decoded || !this.ctx || !this.masterGain) return;
 
     const src = this.ctx.createBufferSource();
     src.buffer = decoded;
@@ -156,9 +177,10 @@ export class AudioEngine {
     this.lastSporcaAt = nowMs;
     this.lastSporcaId = voiceId;
     this.perIdCooldown.set(voiceId, nowMs);
+    const expectedGen = this.voiceLoadGen;
 
     void this.decodeVoice(voiceId).then((decoded) => {
-      if (!decoded || !this.ctx || !this.masterGain) return;
+      if (expectedGen !== this.voiceLoadGen || !decoded || !this.ctx || !this.masterGain) return;
       if (priority === 'normal' && this.activeVoiceSource && this.activeVoicePriority === 'high') return;
       this.stopVoiceLine();
 
@@ -196,6 +218,7 @@ export class AudioEngine {
   }
 
   public stopMusic(): void {
+    this.musicLoadGen++;
     if (this.musicSource) {
       try {
         this.musicSource.stop();
@@ -222,12 +245,18 @@ export class AudioEngine {
     if (!this.ctx || !this.musicFilter) return null;
     const url = this.manifest[slot];
     if (!url) return null;
+    const gen = ++this.musicLoadGen;
 
     try {
-      const res = await fetch(url.replace(/^\//, ''));
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      const decoded = await this.ctx.decodeAudioData(arr);
+      let decoded = this.musicCache.get(url);
+      if (!decoded) {
+        const res = await fetch(url.replace(/^\//, ''));
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        decoded = await this.ctx.decodeAudioData(arr);
+        this.musicCache.set(url, decoded);
+      }
+      if (gen !== this.musicLoadGen || !this.ctx || !this.musicFilter) return null;
 
       if (this.musicSource) {
         try {
@@ -256,14 +285,16 @@ export class AudioEngine {
     this.musicGain.gain.setTargetAtTime(0.28 + d * 0.34, this.ctx.currentTime, 0.1);
   }
 
-  private createNoiseBuffer(seconds = 2): AudioBuffer {
+  private createNoiseBuffer(_seconds = 2): AudioBuffer {
+    if (this.sharedNoiseBuffer) return this.sharedNoiseBuffer;
     const ctx = this.ctx!;
-    const len = Math.floor(ctx.sampleRate * seconds);
+    const len = Math.floor(ctx.sampleRate * 3);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
       data[i] = Math.random() * 2 - 1;
     }
+    this.sharedNoiseBuffer = buf;
     return buf;
   }
 

@@ -30,6 +30,7 @@ body,
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   display: block;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -1696,7 +1697,7 @@ body.touch-device .hud-bottom-left {
   }
 
   .radar-wrap {
-    top: 98px;
+    top: calc(98px + env(safe-area-inset-top));
     left: max(8px, env(safe-area-inset-left));
     width: 74px;
     height: 74px;

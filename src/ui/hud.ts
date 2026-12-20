@@ -1488,7 +1488,7 @@ export class GameHUD {
 
     // 7. LOCK + XEROX FLASH
     this.drawEndTuner(breakdown.totalScore, true);
-    readout.textContent = `${fmtPts(breakdown.totalScore)} / 30.000`;
+    readout.textContent = `${fmtPts(breakdown.totalScore)} / ${fmtPts(MAX_RANK_SCALE)}`;
     vTitle.textContent = finalRank.name;
     vTitle.style.color = finalRank.color;
     if (finalRank.index === END_RANK_TIERS.length - 1) {
@@ -1833,8 +1833,8 @@ export class GameHUD {
     this.rewardBoxEl.style.display = 'flex';
     this.rewardTitleEl.textContent = result.rewardTitle || 'TRACCIA SEGRETA BONUS';
     if (result.rewardReady && result.rewardToken) {
-      const streamUrl = getRewardUrlFn(result.rewardToken, false);
-      const dlUrl = getRewardUrlFn(result.rewardToken, true);
+      const streamUrl = escapeHtml(getRewardUrlFn(result.rewardToken, false));
+      const dlUrl = escapeHtml(getRewardUrlFn(result.rewardToken, true));
       this.rewardBodyEl.innerHTML = `
         <audio id="reward-audio" class="reward-audio" controls preload="metadata" src="${streamUrl}"></audio>
         <div class="reward-actions" style="margin-top:5px">
@@ -1854,7 +1854,7 @@ export class GameHUD {
       `;
     } else if (result.online) {
       this.rewardBodyEl.innerHTML = `
-        <div><b>Accesso premio verificato!</b> Server connesso, traccia MP3 non ancora caricata su KV (<code>reward-track.mp3</code>).</div>
+        <div><b>Accesso premio verificato!</b> La traccia bonus esclusiva sarà sbloccata a breve su Patrizia Artengo Edizioni.</div>
       `;
     } else {
       this.rewardBodyEl.innerHTML = `
