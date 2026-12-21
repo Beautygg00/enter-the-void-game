@@ -869,9 +869,9 @@ export function buildLevel1Conselve(
       // 1. Two vivid RED Campari Spritz glasses (rossi, rossi, rossi!)
       const makeRedCampari = (cx: number, cz: number): THREE.Group => {
         const g = new THREE.Group();
-        const glassM = createPS1Material({ color: 0xe6f8ff, transparent: true, opacity: 0.62 });
-        const campariM = createPS1Material({ color: 0xdc0416, emissive: 0x7f000b });
-        const orangeM = createPS1Material({ color: 0xff9810 });
+        const glassM = createPS1Material({ color: 0xffffff, transparent: true, opacity: 0.24 });
+        const campariM = createPS1Material({ color: 0xd4000f, emissive: 0x6e0007, emissiveIntensity: 0.7 });
+        const orangeM = createPS1Material({ color: 0xff7700 });
         const strawM = createPS1Material({ color: 0x111111 });
         const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.058, 0.21, 7), glassM);
         cup.position.y = 0.105;
