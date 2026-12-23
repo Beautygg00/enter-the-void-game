@@ -334,7 +334,7 @@ export class GameHUD {
               <div class="lb-empty">Caricamento classifica...</div>
             </div>
             <div style="font-size:9.5px;color:#7d8691;line-height:1.35;margin-top:auto">
-              Scorri per vedere tutta la classifica. Solo le run complete <b>Atto 1 → 3</b> entrano in classifica e sbloccano la <b>traccia regalo segreta</b>.
+              Scorri per vedere tutta la classifica. Ogni run da <b>Atto 1</b> entra in classifica; completa tutti e 3 gli Atti per sbloccare la <b>traccia regalo segreta</b>.
             </div>
           </div>
         </div>
@@ -363,7 +363,7 @@ export class GameHUD {
           </div>
           <div style="font-size:12px;color:#b7bec4;margin-top:12px;line-height:1.45">
             • Gli Atti vanno giocati in ordine (<b>1 → 2 → 3</b>): una volta raggiunto un Atto resta sbloccato.<br/>
-            • Completa una run intera dall’<b>Atto 01</b> fino alla sconfitta del <b>SUV Blindato</b> per registrare il punteggio in classifica e ricevere la <b>traccia premio segreta</b> nella schermata TeleConselve.
+            • Ogni partita avviata dall’<b>Atto 01</b> registra il punteggio in classifica (anche se muori); completa tutti e 3 gli Atti fino alla sconfitta del <b>SUV Blindato</b> per ricevere la <b>traccia premio segreta</b> nella schermata TeleConselve.
           </div>
         </div>
       </div>
@@ -1822,7 +1822,7 @@ export class GameHUD {
         ? `CLASSIFICA ONLINE · SALVATO COME ${username}`
         : `OFFLINE · SALVATO SOLO SU QUESTO BROWSER (${result.error || 'server non raggiungibile'})`;
     } else if (!isVictory) {
-      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Completa tutti e 3 gli Atti per entrare in classifica.`;
+      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Avvia da Atto 1 e fai almeno qualche punto per entrare in classifica.`;
     } else if (devPreview || !fullRun) {
       this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Run DEV/parziale (simulazione posizione, non salvata).`;
     } else {

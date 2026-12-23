@@ -276,6 +276,7 @@ export default {
       const rankBadge = String(body?.rankBadge || 'ABOCIA').slice(0, 64);
       const fullRun = body?.fullRun === true;
       const devPreview = body?.devPreview === true;
+      const victory = typeof body?.victory === 'boolean' ? body.victory : fullRun;
 
       if (!Number.isFinite(score) || score < 0 || score > 300000) {
         return jsonResponse(request, { error: 'Punteggio fuori scala' }, 400);
@@ -283,8 +284,11 @@ export default {
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > 86400) {
         return jsonResponse(request, { error: 'Tempo di gioco non valido' }, 400);
       }
-      if (fullRun && !devPreview && timeSeconds < 25) {
+      if (fullRun && !devPreview && victory && timeSeconds < 25) {
         return jsonResponse(request, { error: 'Run troppo rapida per essere valida' }, 400);
+      }
+      if (fullRun && !devPreview && !victory && (score <= 0 || timeSeconds < 3)) {
+        return jsonResponse(request, { error: 'Partita troppo breve o senza punti' }, 400);
       }
 
       let saved = false;
@@ -351,7 +355,7 @@ export default {
       const rewardStatus = await getRewardStatus(env);
 
       let rewardToken = null;
-      if ((fullRun || devPreview) && env.REWARD_SECRET) {
+      if ((victory || devPreview) && env.REWARD_SECRET) {
         rewardToken = await signRewardToken(
           {
             u: username,

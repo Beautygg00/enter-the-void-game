@@ -28,6 +28,7 @@ export interface SubmitRunPayload {
   litersPeed: number;
   fullRun: boolean;
   devPreview: boolean;
+  victory?: boolean;
 }
 
 export interface SubmitRunResult {

@@ -446,14 +446,16 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
     hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
   }
 
-  const fullRun = isVictory && runStartedFromAct1 && !isDevTest;
-  const devPreview = isDevMode() && (isDevTest || !fullRun);
+  const victoryFullRun = isVictory && runStartedFromAct1 && !isDevTest;
   if (!isDevTest) {
-    stats.cleanRun = fullRun && !runUsedRestart;
+    stats.cleanRun = victoryFullRun && !runUsedRestart;
   }
 
   const breakdown = computeEndScoreBreakdown(player.score, stats, reason);
   const rankBadge = computeRankBadge(breakdown.totalScore, reason);
+
+  const fullRun = runStartedFromAct1 && !isDevTest && (isVictory || breakdown.totalScore > 0);
+  const devPreview = isDevMode() && (isDevTest || !fullRun);
 
   hud.showEndScreen(player, stats, reason, currentUsername, breakdown);
 
@@ -466,6 +468,7 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
     litersPeed: stats.litersPeed,
     fullRun,
     devPreview,
+    victory: victoryFullRun,
   }).then((res) => {
     hud.setEndScreenResult(
       res,
