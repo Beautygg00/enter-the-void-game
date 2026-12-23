@@ -804,12 +804,22 @@ export class GameHUD {
     const normHighlight = highlightName?.trim().toLowerCase();
     const topSlice = entries.slice(0, limit);
     let foundInTop = false;
+    let markedBestMe = false;
 
     const buildRow = (entry: LeaderboardEntry, pos: number, extraCls = ''): string => {
       const isMe = Boolean(normHighlight && entry.username.trim().toLowerCase() === normHighlight);
-      if (isMe && pos <= limit) foundInTop = true;
+      let isBestMe = false;
+      if (isMe && pos <= limit) {
+        foundInTop = true;
+        if (!markedBestMe) {
+          markedBestMe = true;
+          isBestMe = true;
+        }
+      }
       const tier = getRankTierForScore(entry.score);
-      const cls = ['lb-row', pos === 1 ? 'top1' : '', isMe ? 'me' : '', extraCls].filter(Boolean).join(' ');
+      const cls = ['lb-row', pos === 1 ? 'top1' : '', isMe ? 'me' : '', isBestMe ? 'me-best' : '', extraCls]
+        .filter(Boolean)
+        .join(' ');
       return `<div class="${cls}" style="border-left:3px solid ${tier.color};padding-left:7px">
         <div class="lb-row-top">
           <span class="lb-pos" style="color:${tier.color}">#${pos}</span>
@@ -818,7 +828,7 @@ export class GameHUD {
         </div>
         <div class="lb-row-meta">
           <span class="lb-rank-tag" style="color:${tier.color};border:1px solid ${tier.color}55">${tier.short}</span>
-          <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
+          <span class="lb-time">${isBestMe ? 'TU · ' : ''}${formatDuration(entry.timeSeconds)}</span>
         </div>
       </div>`;
     };
@@ -830,14 +840,14 @@ export class GameHUD {
     // If the player's best run sits outside the loaded entries, pin their real position underneath.
     if (!foundInTop && playerEntry && typeof playerEntry.rank === 'number' && playerEntry.rank > topSlice.length) {
       html += `<div class="lb-pinned-sep">··· TUA POSIZIONE ···</div>`;
-      html += buildRow(playerEntry, playerEntry.rank, 'me pinned');
+      html += buildRow(playerEntry, playerEntry.rank, 'me me-best pinned');
     } else if (!foundInTop && normHighlight) {
       const deeperIdx = entries.findIndex((e) => e.username.trim().toLowerCase() === normHighlight);
       if (deeperIdx >= limit) {
         const entry = entries[deeperIdx];
         const pos = typeof entry.rank === 'number' ? entry.rank : deeperIdx + 1;
         html += `<div class="lb-pinned-sep">··· TUA POSIZIONE ···</div>`;
-        html += buildRow(entry, pos, 'me pinned');
+        html += buildRow(entry, pos, 'me me-best pinned');
       }
     }
 
