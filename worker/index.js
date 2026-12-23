@@ -205,14 +205,57 @@ async function checkRateLimit(env, ip) {
   return true;
 }
 
+async function recordAnonymousPing(request, env, event) {
+  try {
+    if (event !== 'open' && event !== 'start') return;
+    const origin = request.headers.get('Origin') || '';
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return;
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    if (!ip) return;
+    const salt = env.REWARD_SECRET || 'etv-anon-salt';
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${ip}|${salt}`));
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 24);
+    const day = new Date().toISOString().slice(0, 10);
+    await env.DB.prepare(
+      `INSERT INTO player_pings (day, event, visitor_hash, hits)
+       VALUES (?, ?, ?, 1)
+       ON CONFLICT(day, event, visitor_hash)
+       DO UPDATE SET hits = hits + 1, last_at = datetime('now')`
+    )
+      .bind(day, event, hex)
+      .run();
+  } catch {
+    // Never affect user requests if stats write fails
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (request.method === 'POST' && path === '/api/ping') {
+      let event = 'start';
+      try {
+        const body = await request.json();
+        if (body?.event === 'open' || body?.event === 'start') event = body.event;
+      } catch {
+        // default to 'start'
+      }
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(recordAnonymousPing(request, env, event));
+      } else {
+        await recordAnonymousPing(request, env, event);
+      }
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
 
     if (request.method === 'GET' && path === '/api/health') {
       const status = await getRewardStatus(env);
@@ -224,6 +267,13 @@ export default {
     }
 
     if (request.method === 'GET' && path === '/api/leaderboard') {
+      if (url.searchParams.get('boot') === '1') {
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          ctx.waitUntil(recordAnonymousPing(request, env, 'open'));
+        } else {
+          await recordAnonymousPing(request, env, 'open');
+        }
+      }
       try {
         const rawLimit = Number(url.searchParams.get('limit') || '200');
         const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.round(rawLimit))) : 200;

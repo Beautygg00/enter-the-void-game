@@ -12,6 +12,7 @@ import {
   saveUsername,
   setDevMode,
   submitRun,
+  trackPlayStart,
   unlockAct,
 } from './engine/apiClient';
 import { AudioEngine } from './engine/audio';
@@ -130,6 +131,7 @@ camera.add(viewModel.root);
 let world: GameLevel;
 let peeSystem: PeeSystem;
 let enemyProjectiles: EnemyProjectile[] = [];
+let impactSparks: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number }[] = [];
 let tracerLines: { line: THREE.Line; life: number }[] = [];
 
 let running = false;
@@ -204,6 +206,28 @@ const stats: LevelStats = {
 
 const projGeo = new THREE.OctahedronGeometry(0.15, 0);
 const projMat = createPS1Material({ color: 0xff2233, emissive: 0xff1100, unlit: true, snap: false });
+const sparkGeo = new THREE.OctahedronGeometry(0.075, 0);
+const sparkMat = createPS1Material({ color: 0xffe066, emissive: 0xff7700, unlit: true, snap: false });
+
+function spawnImpactSparks(pos: THREE.Vector3, incomingDir: THREE.Vector3): void {
+  if (!world) return;
+  for (let s = 0; s < 3; s++) {
+    const mesh = new THREE.Mesh(sparkGeo, sparkMat);
+    mesh.position.copy(pos);
+    world.scene.add(mesh);
+    const vel = incomingDir
+      .clone()
+      .multiplyScalar(-2.4 - Math.random() * 2.2)
+      .add(
+        new THREE.Vector3(
+          (Math.random() - 0.5) * 3.4,
+          1.0 + Math.random() * 2.4,
+          (Math.random() - 0.5) * 3.4
+        )
+      );
+    impactSparks.push({ mesh, vel, life: 0.16 + Math.random() * 0.1 });
+  }
+}
 
 function resetRunState(startAct: 1 | 2 | 3): void {
   player.hp = 100;
@@ -261,6 +285,9 @@ function disposeCurrentWorld(): void {
   world.scene.remove(camera);
   for (const pr of enemyProjectiles) {
     world.scene.remove(pr.mesh);
+  }
+  for (const sp of impactSparks) {
+    world.scene.remove(sp.mesh);
   }
   for (const tr of tracerLines) {
     world.scene.remove(tr.line);
@@ -329,6 +356,7 @@ async function loadAct(act: 1 | 2 | 3, showIntro = true, isRestart = false): Pro
   audio.stopVoiceLine();
 
   enemyProjectiles = [];
+  impactSparks = [];
   tracerLines = [];
   dialogueQueue = [];
   hud.showDialogue(null);
@@ -1382,6 +1410,7 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
   saveUsername(validName);
   hud.setUsernameError('');
   isStarting = true;
+  trackPlayStart();
   // Subito, finché il browser considera valido il tocco su AVVIA.
   void enterImmersive();
 
@@ -1470,7 +1499,7 @@ hud.onDevTestFinale(() => {
 const savedUserAtBoot = getSavedUsername();
 hud.setUsernameInput(savedUserAtBoot);
 hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
-void fetchLeaderboard(savedUserAtBoot).then((res) =>
+void fetchLeaderboard(savedUserAtBoot, 200, true).then((res) =>
   hud.renderBootLeaderboard(res.entries, res.online, savedUserAtBoot, res.playerEntry, res.totalRuns)
 );
 
@@ -1809,27 +1838,79 @@ function loop(nowMs: number): void {
       for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
         const pr = enemyProjectiles[i];
         pr.life -= dt;
+        const prevPos = pr.pos.clone();
         pr.pos.addScaledVector(pr.vel, dt);
         pr.mesh.position.copy(pr.pos);
         pr.mesh.rotation.y += dt * 12;
 
-        let remove = pr.life <= 0;
-        if (!remove) {
-          const test = pr.pos.clone();
-          resolveCircleAABB(test, 0.12, world.colliders, world.arenaHalfSize);
-          if (test.distanceToSquared(pr.pos) > 0.0001) remove = true;
+        let remove =
+          pr.life <= 0 ||
+          Math.abs(pr.pos.x) >= world.arenaHalfSize ||
+          Math.abs(pr.pos.z) >= world.arenaHalfSize;
+
+        const stepVec = new THREE.Vector3().subVectors(pr.pos, prevPos);
+        const stepLen = stepVec.length();
+        const stepDir = stepLen > 1e-5 ? stepVec.clone().divideScalar(stepLen) : null;
+
+        let wallHitDist = Infinity;
+        if (!remove && stepDir) {
+          for (const box of world.colliders) {
+            const hit = rayHitsBox(prevPos, stepDir, box, stepLen + 0.12);
+            if (hit !== null && hit < wallHitDist) {
+              wallHitDist = hit;
+            }
+          }
+          if (wallHitDist < Infinity) remove = true;
         }
-        if (!remove) {
-          const dx = pr.pos.x - playerPos.x;
-          const dz = pr.pos.z - playerPos.z;
-          if (dx * dx + dz * dz < 0.65 * 0.65 && Math.abs(pr.pos.y - 1.2) < 1.0) {
+
+        let hitPlayer = false;
+        if (!remove || wallHitDist < Infinity) {
+          const sx = pr.pos.x - prevPos.x;
+          const sz = pr.pos.z - prevPos.z;
+          const segLenSq = sx * sx + sz * sz;
+          const projT =
+            segLenSq > 1e-6
+              ? Math.max(
+                  0,
+                  Math.min(1, ((playerPos.x - prevPos.x) * sx + (playerPos.z - prevPos.z) * sz) / segLenSq)
+                )
+              : 1;
+          const closestX = prevPos.x + sx * projT;
+          const closestY = prevPos.y + (pr.pos.y - prevPos.y) * projT;
+          const closestZ = prevPos.z + sz * projT;
+          const hitDistAlongRay = stepLen * projT;
+          const dx = closestX - playerPos.x;
+          const dz = closestZ - playerPos.z;
+          const playerHitRadius = 0.72;
+          if (
+            hitDistAlongRay <= wallHitDist &&
+            dx * dx + dz * dz < playerHitRadius * playerHitRadius &&
+            Math.abs(closestY - (playerPos.y - 0.5)) < 1.0
+          ) {
             damagePlayer(pr.dmg, 0.8);
+            hitPlayer = true;
             remove = true;
           }
+        }
+        if (!hitPlayer && wallHitDist < Infinity && stepDir) {
+          const impactPoint = prevPos.clone().addScaledVector(stepDir, Math.max(0, wallHitDist - 0.04));
+          spawnImpactSparks(impactPoint, stepDir);
         }
         if (remove) {
           world.scene.remove(pr.mesh);
           enemyProjectiles.splice(i, 1);
+        }
+      }
+
+      for (let i = impactSparks.length - 1; i >= 0; i--) {
+        const sp = impactSparks[i];
+        sp.life -= dt;
+        sp.vel.y -= 9.5 * dt;
+        sp.mesh.position.addScaledVector(sp.vel, dt);
+        sp.mesh.scale.setScalar(Math.max(0.05, sp.life / 0.24));
+        if (sp.life <= 0) {
+          world.scene.remove(sp.mesh);
+          impactSparks.splice(i, 1);
         }
       }
 
@@ -1972,11 +2053,14 @@ function loop(nowMs: number): void {
           if (t >= en.telegraphUntil) {
             en.state = 'chase';
             const isParonBoss = en.id === 'paron-boss';
-            en.attackCooldown = t + (isParonBoss ? 0.95 : 1.15);
-            en.recoilUntil = t + 0.22;
             const muzzle = en.position.clone().add(new THREE.Vector3(0, 1.35, 0));
             const aim = playerPos.clone().add(new THREE.Vector3(0, -0.25, 0));
-            if (hasLineOfSight(muzzle, aim, world.colliders)) {
+            const shotDist = muzzle.distanceTo(aim);
+            const clearShot = hasLineOfSight(muzzle, aim, world.colliders);
+            const suppressRange = isParonBoss ? 20 : 14;
+            en.attackCooldown = t + (isParonBoss ? 0.95 : clearShot ? 1.15 : 1.55);
+            en.recoilUntil = t + 0.22;
+            if (clearShot || shotDist <= suppressRange) {
               const dir = aim.sub(muzzle).normalize();
               const angles = isParonBoss ? [-0.1, 0, 0.1] : [0];
               const speed = isParonBoss ? 23 : 21;
@@ -2035,7 +2119,7 @@ function loop(nowMs: number): void {
 
             if (dist <= 22 && t >= en.attackCooldown) {
               const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
-              if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
+              if (hasLineOfSight(eyeFrom, playerPos, world.colliders) || dist <= 20) {
                 en.state = 'telegraph';
                 en.telegraphUntil = t + 0.34;
                 audio.playEnemyTelegraph();
@@ -2044,9 +2128,19 @@ function loop(nowMs: number): void {
           } else {
             const preferred = en.kind === 'sbirro' ? 8.5 : 1.5;
             const inRecoil = Boolean(en.recoilUntil && t < en.recoilUntil);
-            if (dist > preferred && !inRecoil) {
+            const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+            const hasLoS = en.kind === 'sbirro' ? hasLineOfSight(eyeFrom, playerPos, world.colliders) : true;
+            const shouldMove = !inRecoil && (dist > preferred || (en.kind === 'sbirro' && !hasLoS && dist > 2.4));
+            if (shouldMove) {
               const spd = en.kind === 'cane' ? 4.8 : en.kind === 'paron' ? 4.4 : 3.9;
-              en.position.addScaledVector(toPlayer, spd * dt);
+              if (en.kind === 'sbirro' && !hasLoS && dist <= preferred) {
+                const flankSign = Math.sin(t * 0.8 + en.patrolAngle) >= 0 ? 1 : -1;
+                const side = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).multiplyScalar(flankSign);
+                const moveDir = toPlayer.clone().multiplyScalar(0.68).addScaledVector(side, 0.73).normalize();
+                en.position.addScaledVector(moveDir, spd * 0.9 * dt);
+              } else {
+                en.position.addScaledVector(toPlayer, spd * dt);
+              }
               resolveCircleAABB(en.position, en.radius, world.colliders, world.arenaHalfSize);
               en.mesh.position.set(en.position.x, 0, en.position.z);
               if (rig) animatePS1Humanoid(rig, 'run', t, t < en.hitFlashUntil);
@@ -2061,13 +2155,10 @@ function loop(nowMs: number): void {
             }
 
             if (en.kind === 'sbirro') {
-              if (dist <= 16 && t >= en.attackCooldown) {
-                const eyeFrom = en.position.clone().add(new THREE.Vector3(0, 1.4, 0));
-                if (hasLineOfSight(eyeFrom, playerPos, world.colliders)) {
-                  en.state = 'telegraph';
-                  en.telegraphUntil = t + 0.32;
-                  audio.playEnemyTelegraph();
-                }
+              if (t >= en.attackCooldown && ((hasLoS && dist <= 16) || (!hasLoS && dist <= 14))) {
+                en.state = 'telegraph';
+                en.telegraphUntil = t + 0.32;
+                audio.playEnemyTelegraph();
               }
             } else if (dist <= 2.1 && t >= en.attackCooldown) {
               en.attackCooldown = t + 1.05;

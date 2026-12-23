@@ -170,7 +170,8 @@ function saveLocalFallbackRun(payload: SubmitRunPayload): { entries: Leaderboard
 
 export async function fetchLeaderboard(
   username?: string,
-  limit = 200
+  limit = 200,
+  isBoot = false
 ): Promise<{ entries: LeaderboardEntry[]; online: boolean; playerEntry: LeaderboardEntry | null; totalRuns: number }> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 8000);
@@ -178,6 +179,7 @@ export async function fetchLeaderboard(
   const params = new URLSearchParams();
   if (cleanUser) params.set('username', cleanUser);
   if (limit > 0) params.set('limit', String(limit));
+  if (isBoot) params.set('boot', '1');
   const query = params.toString() ? `?${params.toString()}` : '';
   try {
     const res = await fetch(`${API_BASE}/api/leaderboard${query}`, {
@@ -283,6 +285,24 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
       rewardTitle: 'ENTER THE VOID — BONUS TRACK',
       error: err instanceof Error ? err.message : 'Offline',
     };
+  }
+}
+
+export function trackPlayStart(): void {
+  if (typeof window === 'undefined') return;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return;
+  try {
+    void fetch(`${API_BASE}/api/ping`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'start' }),
+      keepalive: true,
+    }).catch(() => {
+      // ignore telemetry errors
+    });
+  } catch {
+    // ignore
   }
 }
 
