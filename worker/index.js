@@ -1,11 +1,15 @@
 const ALLOWED_ORIGINS = new Set([
   'https://beautygg00.github.io',
+  'https://patriziaartengoedizioni.eu',
+  'https://www.patriziaartengoedizioni.eu',
+  'https://enter-the-void-game.pages.dev',
 ]);
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.has(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.enter-the-void-game\.pages\.dev$/i.test(origin)) return true;
   return false;
 }
 
@@ -116,7 +120,7 @@ async function getRewardStatus(env) {
       rewardTitle = meta.title.trim();
     }
     if (meta && typeof meta.filename === 'string' && meta.filename.trim()) {
-      filename = meta.filename.trim().replace(/[^a-zA-Z0-9._-]/g, '_');
+      filename = meta.filename.trim().replace(/[^a-zA-Z0-9._\- ()]/g, '_');
     }
   } catch {
     // ignore missing or malformed metadata
@@ -192,7 +196,7 @@ async function checkRateLimit(env, ip) {
   const key = `rl:${ip}`;
   const raw = await env.REWARD_KV.get(key);
   const count = raw ? Number(raw) : 0;
-  if (Number.isFinite(count) && count >= 6) {
+  if (Number.isFinite(count) && count >= 15) {
     return false;
   }
   await env.REWARD_KV.put(key, String((Number.isFinite(count) ? count : 0) + 1), {
@@ -221,7 +225,16 @@ export default {
 
     if (request.method === 'GET' && path === '/api/leaderboard') {
       try {
-        const entries = await fetchTopLeaderboard(env, 20);
+        const rawLimit = Number(url.searchParams.get('limit') || '200');
+        const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.round(rawLimit))) : 200;
+        const entries = await fetchTopLeaderboard(env, limit);
+        let totalRuns = entries.length;
+        try {
+          const countRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM leaderboard_scores`).first();
+          if (countRow && typeof countRow.total === 'number') totalRuns = countRow.total;
+        } catch {
+          // ignore count errors
+        }
         const queryUser = url.searchParams.get('username') || '';
         let playerEntry = null;
         if (queryUser) {
@@ -231,7 +244,7 @@ export default {
             playerEntry = null;
           }
         }
-        return jsonResponse(request, { entries, playerEntry });
+        return jsonResponse(request, { entries, playerEntry, totalRuns });
       } catch (err) {
         return jsonResponse(request, { error: 'Leaderboard unavailable', detail: String(err) }, 500);
       }
@@ -264,13 +277,13 @@ export default {
       const fullRun = body?.fullRun === true;
       const devPreview = body?.devPreview === true;
 
-      if (!Number.isFinite(score) || score < 0 || score > 150000) {
+      if (!Number.isFinite(score) || score < 0 || score > 300000) {
         return jsonResponse(request, { error: 'Punteggio fuori scala' }, 400);
       }
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > 86400) {
         return jsonResponse(request, { error: 'Tempo di gioco non valido' }, 400);
       }
-      if (fullRun && !devPreview && timeSeconds < 30) {
+      if (fullRun && !devPreview && timeSeconds < 25) {
         return jsonResponse(request, { error: 'Run troppo rapida per essere valida' }, 400);
       }
 
@@ -323,7 +336,7 @@ export default {
         }
       }
 
-      const entries = await fetchTopLeaderboard(env, 20);
+      const entries = await fetchTopLeaderboard(env, 200);
       let aroundEntries = entries;
       let totalRuns = entries.length;
       try {

@@ -369,7 +369,7 @@ body,
 }
 
 .boot-panel {
-  width: min(1060px, 96vw);
+  width: min(1160px, 96vw);
   max-height: 93vh;
   overflow-y: auto;
   border: 2px solid #ffffff;
@@ -377,7 +377,7 @@ body,
   box-shadow: 0 0 44px rgba(0, 0, 0, 0.85), 0 0 24px rgba(85, 255, 255, 0.14);
   padding: 18px;
   display: grid;
-  grid-template-columns: 215px 1fr 270px;
+  grid-template-columns: 205px 1fr 335px;
   gap: 18px;
 }
 
@@ -607,21 +607,38 @@ body,
 .lb-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   font-size: 11px;
-  max-height: 360px;
+  max-height: 410px;
   overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #3e4c5c #0b0e12;
 }
 
 .lb-row {
-  display: grid;
-  grid-template-columns: 28px 1fr auto auto auto;
-  gap: 6px;
-  align-items: center;
-  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 7px;
   background: #0b0e12;
   border-left: 2px solid #2b333d;
   font-variant-numeric: tabular-nums;
+}
+
+.lb-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lb-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-left: 31px;
 }
 
 .lb-row.top1 {
@@ -637,27 +654,34 @@ body,
 .lb-pos {
   color: #8b949e;
   font-weight: bold;
+  min-width: 24px;
+  flex-shrink: 0;
 }
 
 .lb-name {
   color: #f0f0e8;
   font-weight: bold;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: nowrap;
+  overflow: visible;
+  letter-spacing: 0.01em;
 }
 
 .lb-rank-tag {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 0.92;
   white-space: nowrap;
+  padding: 0 4px;
 }
 
 .lb-score {
   color: #ebcc5e;
   font-weight: bold;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .lb-time {
@@ -1840,7 +1864,7 @@ body.touch-device .m-btn-fire {
 @media (max-height: 540px) and (orientation: landscape) and (pointer: coarse) {
   .overlay-screen { padding: 6px; }
   .boot-panel {
-    grid-template-columns: 130px minmax(0, 1fr) 190px;
+    grid-template-columns: 120px minmax(0, 1fr) 235px;
     width: 100%;
     max-height: calc(100dvh - 12px);
     gap: 10px;

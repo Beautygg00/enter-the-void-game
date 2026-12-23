@@ -142,7 +142,7 @@ function readLocalLeaderboard(): LeaderboardEntry[] {
 
 function writeLocalLeaderboard(entries: LeaderboardEntry[]): void {
   try {
-    localStorage.setItem(LOCAL_LB_KEY, JSON.stringify(entries.slice(0, 20)));
+    localStorage.setItem(LOCAL_LB_KEY, JSON.stringify(entries.slice(0, 200)));
   } catch {
     // ignore
   }
@@ -161,19 +161,23 @@ function saveLocalFallbackRun(payload: SubmitRunPayload): { entries: Leaderboard
   };
   list.push(entry);
   list.sort((a, b) => b.score - a.score || a.timeSeconds - b.timeSeconds);
-  const trimmed = list.slice(0, 20);
+  const trimmed = list.slice(0, 200);
   writeLocalLeaderboard(trimmed);
   const placement = trimmed.indexOf(entry) + 1;
   return { entries: trimmed, placement: placement > 0 ? placement : 1 };
 }
 
 export async function fetchLeaderboard(
-  username?: string
-): Promise<{ entries: LeaderboardEntry[]; online: boolean; playerEntry: LeaderboardEntry | null }> {
+  username?: string,
+  limit = 200
+): Promise<{ entries: LeaderboardEntry[]; online: boolean; playerEntry: LeaderboardEntry | null; totalRuns: number }> {
   const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), 5000);
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
   const cleanUser = username ? sanitizeUsername(username) : '';
-  const query = cleanUser ? `?username=${encodeURIComponent(cleanUser)}` : '';
+  const params = new URLSearchParams();
+  if (cleanUser) params.set('username', cleanUser);
+  if (limit > 0) params.set('limit', String(limit));
+  const query = params.toString() ? `?${params.toString()}` : '';
   try {
     const res = await fetch(`${API_BASE}/api/leaderboard${query}`, {
       signal: ctrl.signal,
@@ -183,24 +187,26 @@ export async function fetchLeaderboard(
     const data = (await res.json()) as {
       entries?: LeaderboardEntry[];
       playerEntry?: LeaderboardEntry | null;
+      totalRuns?: number;
     };
     const entries = Array.isArray(data.entries) ? data.entries : [];
     const playerEntry = data.playerEntry && typeof data.playerEntry === 'object' ? data.playerEntry : null;
-    return { entries, online: true, playerEntry };
+    const totalRuns = typeof data.totalRuns === 'number' ? data.totalRuns : entries.length;
+    return { entries, online: true, playerEntry, totalRuns };
   } catch {
     const local = readLocalLeaderboard().map((e, i) => ({ ...e, rank: i + 1 }));
     const playerEntry = cleanUser
       ? (local.find((e) => e.username.trim().toLowerCase() === cleanUser.toLowerCase()) ?? null)
       : null;
-    return { entries: local, online: false, playerEntry };
+    return { entries: local, online: false, playerEntry, totalRuns: local.length };
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunResult> {
+async function postSubmitRunOnce(payload: SubmitRunPayload): Promise<SubmitRunResult> {
   const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), 6500);
+  const timer = window.setTimeout(() => ctrl.abort(), 10000);
   try {
     const res = await fetch(`${API_BASE}/api/submit-run`, {
       method: 'POST',
@@ -210,7 +216,9 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
     });
     const data = (await res.json()) as Partial<SubmitRunResult> & { error?: string };
     if (!res.ok) {
-      throw new Error(data.error || `HTTP ${res.status}`);
+      const err = new Error(data.error || `HTTP ${res.status}`) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
     }
     const entries = Array.isArray(data.entries) ? data.entries : [];
     const aroundEntries = Array.isArray(data.aroundEntries) ? data.aroundEntries : [];
@@ -227,7 +235,26 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
       rewardReady: Boolean(data.rewardReady),
       rewardTitle: data.rewardTitle || 'ENTER THE VOID — BONUS TRACK',
     };
-  } catch (err) {
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunResult> {
+  try {
+    return await postSubmitRunOnce(payload);
+  } catch (firstErr) {
+    const status = (firstErr as { status?: number })?.status;
+    const shouldRetry = !status || status >= 500;
+    if (shouldRetry) {
+      await new Promise((r) => window.setTimeout(r, 1200));
+      try {
+        return await postSubmitRunOnce(payload);
+      } catch (retryErr) {
+        firstErr = retryErr;
+      }
+    }
+    const err = firstErr;
     let entries = readLocalLeaderboard();
     let placement: number | null = null;
     let saved = false;
@@ -255,8 +282,6 @@ export async function submitRun(payload: SubmitRunPayload): Promise<SubmitRunRes
       rewardTitle: 'ENTER THE VOID — BONUS TRACK',
       error: err instanceof Error ? err.message : 'Offline',
     };
-  } finally {
-    window.clearTimeout(timer);
   }
 }
 

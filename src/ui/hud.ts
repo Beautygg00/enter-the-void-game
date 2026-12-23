@@ -327,14 +327,14 @@ export class GameHUD {
           </div>
           <div class="boot-leaderboard">
             <div class="lb-header">
-              <span>CLASSIFICA TOP 10</span>
+              <span id="lb-title">CLASSIFICA CONSELVE</span>
               <span class="lb-badge" id="lb-badge">ONLINE</span>
             </div>
             <div class="lb-list" id="lb-list">
               <div class="lb-empty">Caricamento classifica...</div>
             </div>
             <div style="font-size:9.5px;color:#7d8691;line-height:1.35;margin-top:auto">
-              Solo le run complete <b>Atto 1 → 3</b> entrano in classifica e sbloccano la <b>traccia regalo segreta</b>.
+              Scorri per vedere tutta la classifica. Solo le run complete <b>Atto 1 → 3</b> entrano in classifica e sbloccano la <b>traccia regalo segreta</b>.
             </div>
           </div>
         </div>
@@ -470,7 +470,7 @@ export class GameHUD {
                 </div>
                 <div class="end-lb-right-meta">
                   <span class="end-lb-gap" id="end-lb-gap"></span>
-                  <button class="end-btn-ghost" id="end-lb-toggle-btn" type="button" style="padding:3px 8px;font-size:11px">TOP 10</button>
+                  <button class="end-btn-ghost" id="end-lb-toggle-btn" type="button" style="padding:3px 8px;font-size:11px">TUTTA</button>
                 </div>
               </div>
               <div class="end-lb-status-note" id="end-lb-status">Aggiornamento classifica...</div>
@@ -594,7 +594,7 @@ export class GameHUD {
       this.endLbClimbViewEl.classList.toggle('hidden', this.endShowingTop10);
       this.endLbTop10El.classList.toggle('hidden', !this.endShowingTop10);
       const posTxt = this.endLastResult?.placement ? `#${this.endLastResult.placement}` : 'TU';
-      this.endLbToggleBtn.textContent = this.endShowingTop10 ? `MIA POS. (${posTxt})` : 'TOP 10';
+      this.endLbToggleBtn.textContent = this.endShowingTop10 ? `MIA POS. (${posTxt})` : 'TUTTA';
     });
     this.endPanelEl.addEventListener('click', (e) => {
       const t = e.target as HTMLElement | null;
@@ -810,12 +810,16 @@ export class GameHUD {
       if (isMe && pos <= limit) foundInTop = true;
       const tier = getRankTierForScore(entry.score);
       const cls = ['lb-row', pos === 1 ? 'top1' : '', isMe ? 'me' : '', extraCls].filter(Boolean).join(' ');
-      return `<div class="${cls}" style="border-left:3px solid ${tier.color};padding-left:6px">
-        <span class="lb-pos" style="color:${tier.color}">#${pos}</span>
-        <span class="lb-name" title="${escapeHtml(tier.name)}">${escapeHtml(entry.username)}</span>
-        <span class="lb-rank-tag" style="color:${tier.color};border:1px solid ${tier.color}55;padding:0 4px">${tier.short}</span>
-        <span class="lb-score" style="color:${tier.color}">${fmtPts(entry.score)}</span>
-        <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
+      return `<div class="${cls}" style="border-left:3px solid ${tier.color};padding-left:7px">
+        <div class="lb-row-top">
+          <span class="lb-pos" style="color:${tier.color}">#${pos}</span>
+          <span class="lb-name" title="${escapeHtml(entry.username)} · ${escapeHtml(tier.name)}">${escapeHtml(entry.username)}</span>
+          <span class="lb-score" style="color:${tier.color}">${fmtPts(entry.score)}</span>
+        </div>
+        <div class="lb-row-meta">
+          <span class="lb-rank-tag" style="color:${tier.color};border:1px solid ${tier.color}55">${tier.short}</span>
+          <span class="lb-time">${formatDuration(entry.timeSeconds)}</span>
+        </div>
       </div>`;
     };
 
@@ -823,8 +827,8 @@ export class GameHUD {
       .map((entry, idx) => buildRow(entry, typeof entry.rank === 'number' ? entry.rank : idx + 1))
       .join('');
 
-    // If the player's best run sits outside Top 10, pin their real position underneath!
-    if (!foundInTop && playerEntry && typeof playerEntry.rank === 'number' && playerEntry.rank > limit) {
+    // If the player's best run sits outside the loaded entries, pin their real position underneath.
+    if (!foundInTop && playerEntry && typeof playerEntry.rank === 'number' && playerEntry.rank > topSlice.length) {
       html += `<div class="lb-pinned-sep">··· TUA POSIZIONE ···</div>`;
       html += buildRow(playerEntry, playerEntry.rank, 'me pinned');
     } else if (!foundInTop && normHighlight) {
@@ -844,11 +848,12 @@ export class GameHUD {
     entries: LeaderboardEntry[],
     online: boolean,
     highlightName?: string,
-    playerEntry?: LeaderboardEntry | null
+    playerEntry?: LeaderboardEntry | null,
+    _totalRuns?: number
   ): void {
     this.lbBadgeEl.textContent = online ? 'ONLINE' : 'LOCALE';
     this.lbBadgeEl.classList.toggle('offline', !online);
-    this.renderLeaderboardRows(this.lbListEl, entries, 10, highlightName, playerEntry);
+    this.renderLeaderboardRows(this.lbListEl, entries, entries.length || 200, highlightName, playerEntry);
   }
 
   public showWebGLError(message: string | null): void {
@@ -1576,7 +1581,7 @@ export class GameHUD {
     const startPos = belowRows.length > 0 ? belowRows[belowRows.length - 1].rank : finalPos;
     const aboveScore = aboveRows.length > 0 ? aboveRows[aboveRows.length - 1].score : null;
 
-    const topRaw = (res?.entries ?? []).slice(0, 10);
+    const topRaw = res?.entries ?? [];
     const top10 = topRaw.map((e, i) => ({
       rank: typeof e.rank === 'number' ? e.rank : i + 1,
       username: e.username,
@@ -1668,7 +1673,7 @@ export class GameHUD {
     this.endShowingTop10 = false;
     this.endLbClimbViewEl.classList.remove('hidden');
     this.endLbTop10El.classList.add('hidden');
-    this.endLbToggleBtn.textContent = 'TOP 10';
+    this.endLbToggleBtn.textContent = 'TUTTA';
 
     if (!this.endLastResult) {
       this.endLbLivePosEl.textContent = '...';
@@ -1813,7 +1818,9 @@ export class GameHUD {
     this.endLastResult = result;
     const modeTag = result.online ? '' : ' (offline locale)';
     if (result.saved && result.placement) {
-      this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · SALVATO COME ${username}`;
+      this.endLbStatusEl.textContent = result.online
+        ? `CLASSIFICA ONLINE · SALVATO COME ${username}`
+        : `OFFLINE · SALVATO SOLO SU QUESTO BROWSER (${result.error || 'server non raggiungibile'})`;
     } else if (!isVictory) {
       this.endLbStatusEl.textContent = `CLASSIFICA${modeTag} · Completa tutti e 3 gli Atti per entrare in classifica.`;
     } else if (devPreview || !fullRun) {
@@ -1847,7 +1854,7 @@ export class GameHUD {
       audioEl?.addEventListener('play', onRewardPlay);
     } else if (result.online && result.rewardReady && !fullRun) {
       this.rewardBodyEl.innerHTML = `
-        <div><b>Premio non sbloccato:</b> completa i 3 Atti di fila partendo dall’Atto 1 senza ricominciare.</div>
+        <div><b>Premio non sbloccato:</b> completa i 3 Atti partendo dall’Atto 1.</div>
       `;
     } else if (result.online && result.rewardReady) {
       this.rewardBodyEl.innerHTML = `

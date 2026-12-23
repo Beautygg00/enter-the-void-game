@@ -217,6 +217,11 @@ export class AudioEngine {
     return this.muted;
   }
 
+  public setAmbientMuted(muted: boolean): void {
+    if (!this.ambientGain || !this.ctx) return;
+    this.ambientGain.gain.setTargetAtTime(muted ? 0 : 0.045, this.ctx.currentTime, 0.05);
+  }
+
   public stopMusic(): void {
     this.musicLoadGen++;
     if (this.musicSource) {

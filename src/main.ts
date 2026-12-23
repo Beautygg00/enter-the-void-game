@@ -140,6 +140,8 @@ let bookOpen = false;
 let pauseMenuOpen = false;
 let runStartedFromAct1 = false;
 let runUsedRestart = false;
+let actStartScore = 0;
+let actStartTotalVelox = 0;
 let currentUsername = getSavedUsername() || 'BOCIA';
 let xeroxBurst = 0;
 let hurtBurst = 0;
@@ -308,7 +310,11 @@ function advanceDialogue(): void {
   }
 }
 
-async function loadAct(act: 1 | 2 | 3, showIntro = true): Promise<void> {
+async function loadAct(act: 1 | 2 | 3, showIntro = true, isRestart = false): Promise<void> {
+  if (!isRestart) {
+    actStartScore = player.score;
+    actStartTotalVelox = stats.totalAutoveloxFried;
+  }
   if (transitionTimer !== null) {
     window.clearTimeout(transitionTimer);
     transitionTimer = null;
@@ -440,10 +446,10 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
     hud.updateProgressionUI(unlocked, isDevMode(), isDevEligible());
   }
 
-  const fullRun = isVictory && runStartedFromAct1 && !runUsedRestart && !isDevTest;
+  const fullRun = isVictory && runStartedFromAct1 && !isDevTest;
   const devPreview = isDevMode() && (isDevTest || !fullRun);
   if (!isDevTest) {
-    stats.cleanRun = fullRun;
+    stats.cleanRun = fullRun && !runUsedRestart;
   }
 
   const breakdown = computeEndScoreBreakdown(player.score, stats, reason);
@@ -480,7 +486,7 @@ function finishAndSubmitEndScreen(reason: 'victory' | 'dead', isDevTest = false)
             rankBadge,
           }
         : null;
-    hud.renderBootLeaderboard(res.entries, res.online, currentUsername, playerEntry);
+    hud.renderBootLeaderboard(res.entries, res.online, currentUsername, playerEntry, res.totalRuns);
   });
 }
 
@@ -1242,9 +1248,11 @@ hud.onRestartAct(() => {
   player.combo = 1;
   player.comboTimer = 0;
   player.reloadingUntil = 0;
+  player.score = actStartScore;
+  stats.totalAutoveloxFried = actStartTotalVelox;
   const actToReload = world.actNumber;
   running = false;
-  void loadAct(actToReload, false).then(() => {
+  void loadAct(actToReload, false, true).then(() => {
     running = true;
     tryPointerLock();
   });
@@ -1262,13 +1270,18 @@ hud.onReturnToMenu(() => {
   pauseMenuOpen = false;
   dialogueQueue = [];
   clearInputs();
+  audio.stopMusic();
+  audio.stopPeeLoop();
   audio.stopVoiceLine();
+  audio.setAmbientMuted(true);
   hud.hideIntermission();
   mobile.setVisible(false);
   if (document.pointerLockElement) document.exitPointerLock();
   hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
   hud.showBootScreen();
-  void fetchLeaderboard().then((res) => hud.renderBootLeaderboard(res.entries, res.online, currentUsername));
+  void fetchLeaderboard(currentUsername).then((res) =>
+    hud.renderBootLeaderboard(res.entries, res.online, currentUsername, res.playerEntry, res.totalRuns)
+  );
   audio.playBlip(340);
 });
 
@@ -1371,6 +1384,7 @@ async function startGame(startAct: 1 | 2 | 3): Promise<void> {
 
   try {
     await audio.init();
+    audio.setAmbientMuted(false);
     await models.init((loaded, total) => hud.setBootProgress(loaded, total));
     if (startAct === 2) {
       hud.showIntermission('ATTO 02 // SUPERMERCATO CIANO', 'CARICAMENTO CORSIE & PROPS...');
@@ -1454,7 +1468,7 @@ const savedUserAtBoot = getSavedUsername();
 hud.setUsernameInput(savedUserAtBoot);
 hud.updateProgressionUI(getUnlockedAct(), isDevMode(), isDevEligible());
 void fetchLeaderboard(savedUserAtBoot).then((res) =>
-  hud.renderBootLeaderboard(res.entries, res.online, savedUserAtBoot, res.playerEntry)
+  hud.renderBootLeaderboard(res.entries, res.online, savedUserAtBoot, res.playerEntry, res.totalRuns)
 );
 
 void (async () => {
